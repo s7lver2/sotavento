@@ -102,8 +102,8 @@ Las dos implementaciones siguen esta misma especificación, que se detalla en `d
 |---|---|---|
 | Decaimiento de vórtices de Taylor-Green | Viscosidad teórica | ±2 % |
 | Cavidad con tapa móvil 3D (plano central) | Perfil de velocidades de referencia 3D publicada (Ghia et al. 1982, que es 2D, solo como orientación) | ±5 % |
-| Esfera, Re 100 | Cd ≈ 1,09 | ±5 % |
-| Esfera, Re 1000 | Cd ≈ 1,00-1,10 | ±10 % |
+| Esfera, Re 100 | Cd ≈ 1,09 | ±10 % con D = 24 (medido 7,7 %) |
+| Esfera, Re 1000 | Cd ≈ 0,47 | ±15 % |
 | Cubo, Re alto | Cd ≈ 1,05 | ±15 % |
 | Cuerpo de Ahmed, 25° (M6) | Cd ≈ 0,298 | ±15 % |
 

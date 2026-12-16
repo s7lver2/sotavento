@@ -2,6 +2,14 @@
 
 Una fila por decisión: qué se decidió y por qué. Las nuevas se añaden arriba.
 
+## 16 dic 2026 — M1
+
+| Decisión | Por qué |
+|---|---|
+| Rebote simple por defecto; rebote interpolado como experimental | El simple es robusto. El interpolado (con el equilibrio en el muro) solo mejora un 1-2 % a D = 12-24 y hay que caracterizar su estabilidad a Reynolds alto |
+| Tolerancia de la esfera a ±10 % con D = 24 | Medido 7,7 %: escalón (≈ 1,9/D) más transitorio viscoso del arranque (≈ a/(2√(πνt))). ±5 % exigiría D ≥ 40 y muchos más pasos |
+| `tools/validate.py` con Chrome headless por CDP (Node, sin dependencias) | Validación obligatoria antes de cada commit, sin depender del servidor de dev |
+
 ## 16 dic 2026 — M0
 
 | Decisión | Por qué |

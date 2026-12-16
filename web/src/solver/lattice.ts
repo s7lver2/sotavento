@@ -18,3 +18,10 @@ export function feq(i: number, rho: number, ux: number, uy: number, uz: number):
   const u2 = 1.5 * (ux * ux + uy * uy + uz * uz)
   return W[i] * rho * (1 + 3 * cu + 4.5 * cu * cu - u2)
 }
+
+const index = (cx: number, cy: number, cz: number): number =>
+  CX.findIndex((_, i) => CX[i] === cx && CY[i] === cy && CZ[i] === cz)
+
+// Reflexión especular: índice de la dirección con la componente y (o z) invertida.
+export const MIRROR_Y = CX.map((cx, i) => index(cx, -CY[i], CZ[i]))
+export const MIRROR_Z = CX.map((cx, i) => index(cx, CY[i], -CZ[i]))

@@ -1,5 +1,5 @@
 import { Q } from './lattice'
-import { STEP_WGSL } from './kernel'
+import { FORCE_SCALE, STEP_WGSL } from './kernel'
 
 export interface Grid {
   nx: number
@@ -7,8 +7,11 @@ export interface Grid {
   nz: number
 }
 
+export type BoundaryMode = 'periodic' | 'tunnel'
+export type WallMode = 'bounce' | 'interpolated'
+
 /**
- * Solver LBM mínimo en WebGPU.
+ * Solver LBM en WebGPU.
  * Patrón AA: cada paso lee de un buffer y escribe en el otro; el siguiente los intercambia.
  */
 export class LbmSolver {
@@ -17,10 +20,19 @@ export class LbmSolver {
   tau = 0.56
 
   private even = true
+  private mode: BoundaryMode = 'periodic'
+  private wall: WallMode = 'bounce'
+  private uIn = 0
+  private spongeCells = 0
+  private spongeSigma = 0
+
   private readonly device: GPUDevice
   private readonly grid: Grid
   private readonly bufA: GPUBuffer
   private readonly bufB: GPUBuffer
+  private readonly mat: GPUBuffer
+  private readonly sdf: GPUBuffer
+  private readonly force: GPUBuffer
   private readonly params: GPUBuffer
   private readonly pipeline: GPUComputePipeline
   private readonly bindAB: GPUBindGroup
@@ -35,8 +47,20 @@ export class LbmSolver {
     const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST
     this.bufA = device.createBuffer({ size, usage })
     this.bufB = device.createBuffer({ size, usage })
+    this.mat = device.createBuffer({
+      size: this.n * 4,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    })
+    this.sdf = device.createBuffer({
+      size: this.n * 4,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    })
+    this.force = device.createBuffer({
+      size: 16,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
+    })
     this.params = device.createBuffer({
-      size: 32,
+      size: 48,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     })
 
@@ -52,6 +76,9 @@ export class LbmSolver {
           { binding: 0, resource: { buffer: this.params } },
           { binding: 1, resource: { buffer: src } },
           { binding: 2, resource: { buffer: dst } },
+          { binding: 3, resource: { buffer: this.mat } },
+          { binding: 4, resource: { buffer: this.force } },
+          { binding: 5, resource: { buffer: this.sdf } },
         ],
       })
     this.bindAB = bind(this.bufA, this.bufB)
@@ -74,6 +101,39 @@ export class LbmSolver {
 
   setTau(tau: number): void {
     this.tau = tau
+    this.writeParams()
+  }
+
+  setMode(mode: BoundaryMode): void {
+    this.mode = mode
+    this.writeParams()
+  }
+
+  /** Velocidad de entrada en unidades de malla (solo modo túnel). */
+  setInlet(u: number): void {
+    this.uIn = u
+    this.writeParams()
+  }
+
+  /** Zona de amortiguación antes de la salida: nº de celdas y fuerza máxima (0-1). */
+  setSponge(cells: number, sigma: number): void {
+    this.spongeCells = cells
+    this.spongeSigma = sigma
+    this.writeParams()
+  }
+
+  /** Máscara de materiales: 0 = fluido, distinto de 0 = sólido. */
+  setMaterial(m: Uint32Array): void {
+    this.device.queue.writeBuffer(this.mat, 0, m)
+  }
+
+  /** Campo de distancias en los centros de celda (negativo dentro del sólido). */
+  setSdf(d: Float32Array): void {
+    this.device.queue.writeBuffer(this.sdf, 0, d)
+  }
+
+  setWall(wall: WallMode): void {
+    this.wall = wall
     this.writeParams()
   }
 
@@ -103,6 +163,23 @@ export class LbmSolver {
     await this.device.queue.onSubmittedWorkDone()
   }
 
+  /** Fuerza sobre el sólido acumulada desde la última lectura (unidades de malla). La pone a cero. */
+  async readForces(): Promise<[number, number, number]> {
+    const staging = this.device.createBuffer({
+      size: 16,
+      usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+    })
+    const enc = this.device.createCommandEncoder()
+    enc.copyBufferToBuffer(this.force, 0, staging, 0, 16)
+    this.device.queue.submit([enc.finish()])
+    await staging.mapAsync(GPUMapMode.READ)
+    const raw = new Int32Array(staging.getMappedRange()).slice()
+    staging.unmap()
+    staging.destroy()
+    this.device.queue.writeBuffer(this.force, 0, new Int32Array(3))
+    return [raw[0] / FORCE_SCALE, raw[1] / FORCE_SCALE, raw[2] / FORCE_SCALE]
+  }
+
   /** Lee el estado completo. Solo para rejillas pequeñas (validación). */
   async readState(): Promise<Float32Array> {
     const size = this.n * Q * 4
@@ -121,13 +198,18 @@ export class LbmSolver {
   }
 
   private writeParams(): void {
-    const data = new ArrayBuffer(32)
+    const data = new ArrayBuffer(48)
     const u = new Uint32Array(data)
     const f = new Float32Array(data)
     u[0] = this.grid.nx
     u[1] = this.grid.ny
     u[2] = this.grid.nz
+    u[3] = this.mode === 'tunnel' ? 1 : 0
     f[4] = this.tau
+    f[5] = this.uIn
+    f[6] = this.spongeCells
+    f[7] = this.spongeSigma
+    u[8] = this.wall === 'interpolated' ? 1 : 0
     this.device.queue.writeBuffer(this.params, 0, data)
   }
 }

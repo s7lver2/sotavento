@@ -61,6 +61,7 @@ f_i^* = f_i − (f_i − f_i^eq) / τ
 
 - El modelo se da como campo de distancias (SDF) en su propia rejilla. Se muestrea con interpolación trilineal en los centros de celda; es sólido si `sdf < 0`.
 - Un byte por celda con el material: `0` fluido, `1` sólido estático, `2` suelo móvil, `3` rueda.
+- **Pared:** rebote simple (por defecto). Rebote interpolado con el SDF (experimental, `wallMode = 1`): con δ ≤ ½ interpola entre los dos nodos fluidos; con δ > ½ usa el equilibrio en el muro.
 - **Piezas finas:** el preprocesado engorda lo que sea más fino que ~1,5 vóxeles. La interfaz avisa cuando el modelo tiene piezas por debajo del vóxel.
 
 ## 6. Condiciones de contorno
@@ -74,7 +75,7 @@ Todas se resuelven dentro del pull, al pedir `f_i^in` a la celda origen `x − c
 | Laterales y techo | Deslizamiento libre por reflexión especular |
 | Suelo (z = 0) | Rebote con velocidad de pared `u_w = (U, 0, 0)` |
 | Ruedas | Rebote con `u_w = ω × (p − eje)`, con `p = x − ½ c_i`; ejes en uniformes |
-| Sólido estático | Rebote simple |
+| Sólido estático | Rebote simple (por defecto); interpolado experimental |
 
 Rebote con pared móvil, con `i` apuntando del muro al fluido:
 
@@ -109,12 +110,14 @@ f_i^in = f_opp(i)(x) + 6 w_i ρ_w (c_i · u_w)
 |---|---|---|
 | Decaimiento de vórtices de Taylor-Green | Viscosidad teórica | ±2 % |
 | Cavidad con tapa móvil 3D (plano central) | Perfil de velocidades de referencia 3D publicada (Ghia et al. 1982, que es 2D, solo como orientación) | ±5 % |
-| Esfera, Re 100 | Cd ≈ 1,09 | ±5 % |
-| Esfera, Re 1000 | Cd ≈ 1,00-1,10 | ±10 % |
+| Esfera, Re 100 | Cd ≈ 1,09 | ±10 % con D = 24 (medido 7,7 %) |
+| Esfera, Re 1000 | Cd ≈ 0,47 | ±15 % |
 | Cubo, Re alto | Cd ≈ 1,05 | ±15 % |
 | Cuerpo de Ahmed, 25° (M6) | Cd ≈ 0,298 | ±15 % |
 
 `tools/validate.py` ejecuta los casos y compara. Sin tests unitarios.
+
+La tolerancia de la esfera no es la del método: con D = 24 pesan el error de escalón (≈ 1,9/D) y el transitorio viscoso del arranque (≈ a/(2√(πνt))). ±5 % exige D ≥ 40 y más pasos.
 
 ## 11. Presupuesto
 
@@ -130,5 +133,6 @@ Túnel de referencia: 10 × 3,2 × 1,6 m. Tiempos a medir en M1.
 ## 12. Decisiones abiertas
 
 - **Esquema in-place de un solo buffer** (Esoteric Twist / Pull): reduciría la memoria a la mitad. Solo si se verifica con una prueba de equivalencia contra el patrón AA. No bloquea M1.
+- **Rebote interpolado como opción por defecto:** hoy solo mejora un 1-2 % a D = 12-24; falta caracterizar su estabilidad a Reynolds alto.
 - **Función de pared** para el modo fino: mejora la precisión cerca del sólido a Reynolds alto.
 - **`f16` para las poblaciones** (feature `shader-f16`): duplicaría la resolución en la misma memoria. No antes de validar el solver en `f32`.

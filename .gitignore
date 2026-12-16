@@ -1,0 +1,20 @@
+
+# claudechan (clon propio, se instala con tools/install.sh)
+/workflow/
+/.claude/skills/
+
+# node
+node_modules/
+dist/
+
+# python
+__pycache__/
+*.pyc
+
+# nativo
+build/
+
+# varios
+*.zip
+.DS_Store
+Thumbs.db

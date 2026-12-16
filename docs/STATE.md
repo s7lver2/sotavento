@@ -17,9 +17,14 @@
 - `tools/build.py` y `tools/package.py`.
 - Documentos: `PLAN.md`, `STATE.md`, `DECISIONES.md`, `APRENDIZAJE.md`, `SOLVER-SPEC.md`.
 
+## En curso
+
+- M1: kernel D3Q19 (patrón AA, BGK, caja periódica) en `web/src/solver/`. Caso de Taylor-Green validado: ν medida 0,05029 frente a 0,05 (error 0,58 %; tolerancia 2 %). Rendimiento medido: ~2.500 MLUPS en 64³ (Chromium, RTX 4070 SUPER).
+- `web/validate.html`: página de validación. Se abre con el servidor de dev o desde `web/dist` tras el build.
+
 ## Siguiente paso
 
-M1: solver LBM 3D en WebGPU + validación, según `docs/SOLVER-SPEC.md`. Empezar por el kernel D3Q19 con patrón AA y el caso de Taylor-Green.
+- M1: sólidos (máscara desde SDF), rebote, fuerzas por intercambio de momento y contorno de túnel (entrada, salida, laterales). Validación: esfera a Re 100 (Cd ≈ 1,09 ±5 %).
 
 ## Cómo retomar tras una pausa
 

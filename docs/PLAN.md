@@ -85,7 +85,7 @@
 
 Las dos implementaciones siguen esta misma especificación, que se detalla en `docs/SOLVER-SPEC.md` durante M1.
 
-- **Método:** Lattice Boltzmann 3D, red D3Q19, actualización in-place (Esoteric Twist): 19 floats por celda, sin buffers ping-pong.
+- **Método:** Lattice Boltzmann 3D, red D3Q19, patrón AA (dos buffers): 38 floats por celda. Libre de carreras por construcción; ver `docs/SOLVER-SPEC.md`.
 - **Colisión:** BGK + LES tipo Smagorinsky (C_s ≈ 0,1-0,12), con limitador de τ efectivo. Si la estabilidad lo exige, pasar a colisión regularizada o MRT.
 - **Geometría:** campo de distancias (SDF) muestreado a la rejilla; máscara sólida por signo.
 - **Paredes:** rebote (bounce-back) con velocidad de pared, para suelo móvil y ruedas giratorias.
@@ -111,14 +111,14 @@ Las dos implementaciones siguen esta misma especificación, que se detalla en `d
 
 ## 6. Modos
 
-Túnel de referencia: 10 × 3,2 × 1,6 m. Tiempos **estimados** para una RTX 4070; se miden en M1.
+Túnel de referencia: 10 × 3,2 × 1,6 m. Tiempos **estimados** para una RTX 4070 SUPER; se miden en M1.
 
 | Modo | Vóxel | Celdas | VRAM | Tiempo estimado | Para qué |
 |---|---|---|---|---|---|
-| Rápido | 4 cm | 0,8 M | 75 MB | 10-20 s | Ver el flujo y comparar formas |
-| Estándar | 2 cm | 6,4 M | 600 MB | 2-5 min | Cd y Cl comparables entre ejecuciones |
-| Fino | 1,4 cm | 19 M | 1,8 GB | 10-25 min | Mejor estela; solo GPUs de 8-12 GB |
-| Ultra (CUDA) | ~1 cm | 50-80 M | 4-7 GB | 45-90 min | Lo más cerca de un túnel que llegaremos |
+| Rápido | 4 cm | 0,8 M | 135 MB | 10-20 s | Ver el flujo y comparar formas |
+| Estándar | 2 cm | 6,4 M | 1,1 GB | 2-5 min | Cd y Cl comparables entre ejecuciones |
+| Fino | 1,4 cm | 19 M | 3,2 GB | 10-25 min | Mejor estela; solo GPUs de 8 GB o más |
+| Ultra (CUDA) | ~1 cm | 50-55 M | ~8 GB | 45-90 min | Lo más cerca de un túnel que llegaremos |
 
 Además:
 
@@ -278,7 +278,7 @@ Excluidos por licencia: modelos CC BY-NC-ND (sin derivados) y packs de pago.
 
 ## 11. Entorno medido (16 dic 2026)
 
-- **PC:** Windows, RTX 4070 (12 GB), driver 621.40, CUDA 13.2 (`E:\cuda\bin\nvcc.exe`), MSVC 2022 BuildTools, Node 22.14, Python 3.12.4, git 2.51, CMake, git-bash, WSL (Ubuntu), Chrome 158, Firefox 162.
+- **PC:** Windows, RTX 4070 SUPER (12 GB), driver 621.40, CUDA 13.2 (`E:\cuda\bin\nvcc.exe`), MSVC 2022 BuildTools, Node 22.14, Python 3.12.4, git 2.51, CMake, git-bash, WSL (Ubuntu), Chrome 158, Firefox 162.
 - **WebGPU en esa GPU** (webgpureport.org): `maxBufferSize` 2 GB, `maxStorageBufferBindingSize` 2 GB, 16 storage buffers por shader, 65 535 workgroups por dimensión, texturas 3D de 2048, `float32-filterable`, `shader-f16`, `timestamp-query`. WebGPU disponible en Web Workers.
 - **ClaudeChan:** `mcp` 1.28.1 ya instalado en Python. El instalador clona en `workflow/`, copia skills y `/study`, registra el hook y el MCP en Claude Code.
 - **Alternativa nativa sin CUDA** (descartada por decisión del usuario): ejecutar el mismo kernel WGSL con Dawn desde Node (`webgpu` 0.6.2, `@kmamal/gpu` 0.2.1).
@@ -300,5 +300,5 @@ Hecho el 16 dic 2026:
 ## 13. Referencias
 
 - **Paisaje:** ya existen herramientas serias de túnel de viento digital (AeroSim con LES/LBM en GPU, AirShaper, SimScale). Lo que distingue a este proyecto: gratis, en el navegador, educativo y para cualquier objeto.
-- **Método:** Lattice Boltzmann, D3Q19, Esoteric Twist (Bailey et al., 2009). Smagorinsky LES sobre LBM.
+- **Método:** Lattice Boltzmann, D3Q19, patrón AA (Bailey et al., 2009). Smagorinsky LES sobre LBM.
 - **Casos de referencia:** Ghia et al. 1982 (cavidad 2D), Clift et al. 1978 (esfera), Ahmed et al. 1984 (cuerpo de Ahmed). La referencia exacta de la cavidad 3D se fija en M1.

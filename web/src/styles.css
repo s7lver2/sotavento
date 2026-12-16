@@ -1,0 +1,9 @@
+body {
+  margin: 0;
+  background: #101418;
+  color: #e6e6e6;
+}
+
+canvas {
+  border: 1px solid #444;
+}

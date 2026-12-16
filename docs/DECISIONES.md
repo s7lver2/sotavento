@@ -9,6 +9,9 @@ Una fila por decisión: qué se decidió y por qué. Las nuevas se añaden arrib
 | `.claude/skills/` fuera de git | Las regenera el instalador de ClaudeChan; son 4,8 MB de contenido de terceros |
 | Puerto de dev 5173 y backend local 8787 | Puertos fijos, según convención |
 | Implementación con mis propios subagentes, sin Hermes | El usuario lo pidió expresamente el 16 dic 2026 |
+| Patrón AA (dos buffers) en vez de streaming in-place | Libre de carreras por construcción. El límite de WebGPU es de 2 GB por buffer, así que no reduce la resolución máxima alcanzable |
+| `native/smoke` compila con `CMAKE_CUDA_ARCHITECTURES native` | Binario solo para esta GPU; es una prueba de toolchain, no un entregable |
+| Vite 8 + React 19 + TypeScript 7 | Lo que instala `npm install` hoy; sin fijar versiones antiguas |
 
 ## 16 dic 2026 — entrevista inicial
 

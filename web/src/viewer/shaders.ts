@@ -55,8 +55,8 @@ uniform float uFloorRotation; // rotación del suelo (cinta transportera)
 out vec4 outColor;
 void main() {
   // Aplicar rotación al suelo para efecto de cinta transportera móvil.
-  const float c = cos(uFloorRotation);
-  const float s = sin(uFloorRotation);
+  float c = cos(uFloorRotation);
+  float s = sin(uFloorRotation);
   vec2 vRotated = vec2(c * vPos.x - s * vPos.y, s * vPos.x + c * vPos.y);
   vec2 c2 = vRotated / uGrid.x;
   vec2 d = abs(fract(c2 - 0.5) - 0.5) / fwidth(c2);

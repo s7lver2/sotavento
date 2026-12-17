@@ -360,10 +360,9 @@ export default function App() {
   }, [source, quality, symmetry])
 
   useEffect(() => {
-    if (!setup || !symmetry) { setSymmetric(null); setSymNote(''); return }
+    if (!setup || !symmetry) { setSymmetric(null); return }
     const sym = isSymmetric(setup.placed, setup.plan.grid)
     setSymmetric(sym)
-    setSymNote(sym ? 'el modelo es simétrico' : 'este modelo no lo es: se simula entero')
     if (!sym) setSymmetry(false)
   }, [setup, symmetry])
 

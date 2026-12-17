@@ -155,6 +155,71 @@ header {
   padding-bottom: 24px;
 }
 
+/* ── secciones plegables del rail ── */
+
+.collapsible {
+  border: 0;
+  margin: 0;
+}
+
+.collapsible summary {
+  display: block;
+  padding: 20px 20px 14px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+  list-style: none;
+}
+
+.collapsible summary::-webkit-details-marker {
+  display: none;
+}
+
+.collapsible summary h2 {
+  margin: 0;
+}
+
+.collapsible summary:hover {
+  background: oklch(0.16 0.005 160);
+}
+
+.collapsible[open] summary {
+  border-bottom-color: var(--line-hover);
+}
+
+.collapsible .collapsible-body {
+  padding: 0 20px 14px;
+}
+
+.collapsible:last-child .collapsible-body {
+  padding-bottom: 24px;
+  border-bottom: 0;
+}
+
+/* ── atribución del modelo (licencia del catálogo) ── */
+
+.attribution {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.attribution .note {
+  margin: 4px 0;
+}
+
+.source-link {
+  color: var(--text-dim);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.source-link:hover {
+  color: var(--text);
+}
+
 .rail h2 {
   margin: 0 0 14px;
   font-size: 9px;

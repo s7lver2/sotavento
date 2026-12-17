@@ -233,6 +233,36 @@ function CdChart({ rows, area }: { rows: ForceRow[]; area: number }) {
   )
 }
 
+/** Panel plegable. `details`/`summary` es nativo, accesible por teclado y no anima bajo reduced motion. */
+function Collapsible({ title, open = true, children }: { title: string; open?: boolean; children: React.ReactNode }) {
+  return (
+    <details open={open} className="collapsible">
+      <summary className="collapsible-summary">
+        <h2>{title}</h2>
+      </summary>
+      <div className="collapsible-body">{children}</div>
+    </details>
+  )
+}
+
+/** Variación de Cd entre los últimos intervalos: indica si la simulación ha convergido. */
+function convergence(rows: ForceRow[], area: number): { cd: number; variation: number; stable: boolean } | null {
+  if (rows.length < 2) return null
+  const ref = 0.5 * U_LATTICE * U_LATTICE * area
+  let prev = 0
+  const cds: number[] = []
+  for (const r of rows) {
+    const every = r.step - prev
+    prev = r.step
+    if (every > 0) cds.push(r.fx / every / ref)
+  }
+  if (cds.length < 2) return null
+  const last = cds.slice(-6)
+  const mean = last.reduce((a, b) => a + b, 0) / last.length
+  const variation = Math.max(...last) - Math.min(...last)
+  return { cd: mean, variation, stable: variation < 0.01 }
+}
+
 export default function App() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const viewer = useRef<Viewer | null>(null)
@@ -250,6 +280,7 @@ export default function App() {
   const [gpu, setGpu] = useState('')
   const [field, setField] = useState<FieldKind>('speed')
   const [slice, setSlice] = useState<number | null>(0.5)
+  const [sliceAxis, setSliceAxis] = useState<0 | 1 | 2>(1)
   const [smoke, setSmoke] = useState<SmokeMode>('rake')
   const [surfaceMode, setSurfaceMode] = useState<'pressure' | 'material'>('pressure')
   /** Materiales por id de pieza del modelo actual, guardados en memoria y recuperados al volver a elegirlo. */
@@ -314,9 +345,9 @@ export default function App() {
   }, [setup, parts, materialsArray, surfaceMode])
 
   useEffect(() => {
-    viewer.current?.setSlice(slice === null ? null : field, 'y', slice ?? 0.5, true)
+    viewer.current?.setSlice(slice === null ? null : field, AXES[sliceAxis], slice ?? 0.5, true)
     viewer.current?.setRange(field, RANGE[field][0], RANGE[field][1])
-  }, [field, slice])
+  }, [field, slice, sliceAxis])
 
   useEffect(() => {
     viewer.current?.setSmoke(smoke)
@@ -459,9 +490,41 @@ export default function App() {
   }
 
   const result = job && rows.length ? coefficients(rows, U_LATTICE, job.area) : null
+  const cv = useMemo(() => convergence(rows, job ? job.area : 0), [rows, job])
   const busy = phase === 'voxelizing' || phase === 'running'
   const p = setup?.plan
   const re = setup ? Math.round(reynolds(WIND[wind].tau, setup.size.l / setup.plan.grid.voxel)) : null
+  const entry = useMemo(() => catalog.find((e) => e.id === entryId), [catalog, entryId])
+  const grouped = useMemo(() => {
+    const map = new Map<string, CatalogEntry[]>()
+    for (const e of catalog) {
+      const list = map.get(e.category) ?? []
+      list.push(e)
+      map.set(e.category, list)
+    }
+    return Array.from(map.entries()).map(([category, entries]) => ({ category, entries }))
+  }, [catalog])
+
+  /** ETA en segundos: rendimiento live si hay mlups, si no el plan estimado. */
+  const eta =
+    p && status && status.steps > status.step
+      ? status.mlups > 0
+        ? ((status.steps - status.step) * p.cells) / (status.mlups * 1e6)
+        : p.seconds * (1 - status.step / status.steps)
+      : null
+
+  function reframe() {
+    if (setup && viewer.current) viewer.current.setTunnel(setup.plan.tunnel)
+  }
+
+  function toggleFullscreen() {
+    if (!canvas.current) return
+    if (document.fullscreenElement) {
+      void document.exitFullscreen()
+    } else {
+      void canvas.current.requestFullscreen()
+    }
+  }
 
   return (
     <div className={`app phase-${phase}`}>
@@ -474,8 +537,7 @@ export default function App() {
       </header>
 
       <aside className="rail">
-        <section>
-          <h2>Modelo</h2>
+        <Collapsible title="Modelo" open>
           <select
             value={source?.catalog ? entryId : source ? '__upload' : ''}
             onChange={(e) => void pick(e.target.value)}
@@ -483,8 +545,12 @@ export default function App() {
           >
             <option value="">Catálogo…</option>
             {source && !source.catalog && <option value="__upload">Subido · {source.name}</option>}
-            {catalog.map((e) => (
-              <option key={e.id} value={e.id}>{e.name}</option>
+            {grouped.map(({ category, entries }) => (
+              <optgroup key={category} label={category}>
+                {entries.map((e) => (
+                  <option key={e.id} value={e.id}>{e.name}</option>
+                ))}
+              </optgroup>
             ))}
           </select>
           <label className="link">
@@ -526,10 +592,24 @@ export default function App() {
               Túnel {fmtLen(p.tunnel.length)} × {fmtLen(p.tunnel.width)} × {fmtLen(p.tunnel.height)}
             </p>
           )}
-        </section>
+          {entry && source?.catalog && (
+            <div className="attribution">
+              <p className="note">Autor: {entry.author}</p>
+              <p className="note">Licencia: {entry.license}</p>
+              <a
+                href={entry.source}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="source-link"
+                aria-label="Ver la fuente del modelo {entry.name}"
+              >
+                Fuente: {entry.source}
+              </a>
+            </div>
+          )}
+        </Collapsible>
 
-        <section>
-          <h2>Calidad</h2>
+        <Collapsible title="Calidad">
           <div className="seg">
             {(Object.keys(QUALITY) as Quality[]).map((q) => (
               <button key={q} aria-pressed={quality === q} onClick={() => setQuality(q)}>
@@ -540,16 +620,15 @@ export default function App() {
           {p && (
             <p className="note">
               Vóxel {Math.round(p.grid.voxel * 1000)} mm ·{' '}
-              {p.cells >= 1e6 ? `${es(p.cells / 1e6, 1)} M` : `${Math.round(p.cells / 1000)} k`} celdas
+              {p.cells >= 1e6 ? `${es(p.cells / 1e6, 1)} M` : `${Math.round(p.cells / 1000)} k`} celdas · precisión Cd {QUALITY[quality].precision}
               <br />
               {p.gigabytes >= 0.1 ? `${es(p.gigabytes, 1)} GB` : `${Math.max(1, Math.round(p.gigabytes * 1024))} MB`} · ≈{' '}
               {p.seconds < 1 ? '< 1 s' : formatDuration(p.seconds)}
             </p>
           )}
-        </section>
+        </Collapsible>
 
-        <section>
-          <h2>Viento</h2>
+        <Collapsible title="Viento">
           <div className="seg">
             {(Object.keys(WIND) as Wind[]).map((w) => (
               <button key={w} aria-pressed={wind === w} onClick={() => setWind(w)}>
@@ -560,10 +639,9 @@ export default function App() {
           <p className="note">
             Re {re ?? '—'} · el de un objeto real sería 10⁶ o más: la rejilla no da para tanto
           </p>
-        </section>
+        </Collapsible>
 
-        <section>
-          <h2>Vista</h2>
+        <Collapsible title="Vista">
           <div className="seg">
             {FIELDS.map(([k, label]) => (
               <button key={k} aria-pressed={field === k} onClick={() => setField(k)}>
@@ -583,14 +661,31 @@ export default function App() {
             <button className="toggle" aria-pressed={slice !== null} aria-label="Mostrar el plano de corte" onClick={() => setSlice(slice === null ? 0.5 : null)} />
           </div>
           {slice !== null && (
-            <input type="range" min={0} max={1} step={0.01} value={slice} onChange={(e) => setSlice(Number(e.target.value))} aria-label="Posición del plano" />
+            <>
+              <div className="row">
+                <span>Eje del corte</span>
+                <select value={sliceAxis} onChange={(e) => setSliceAxis(Number(e.target.value) as 0 | 1 | 2)} aria-label="Eje del plano de corte">
+                  {AXES.map((a, i) => (
+                    <option key={a} value={i}>{a}</option>
+                  ))}
+                </select>
+              </div>
+              <input type="range" min={0} max={1} step={0.01} value={slice} onChange={(e) => setSlice(Number(e.target.value))} aria-label="Posición del plano" />
+            </>
           )}
+          <div className="seg">
+            <button className="ghost" onClick={reframe} aria-label="Encuadrar el modelo en el visor">
+              Encuadrar
+            </button>
+            <button className="ghost" onClick={toggleFullscreen} aria-label="Pantalla completa">
+              Pantalla completa
+            </button>
+          </div>
           <p className="help">{FIELD_NOTE[field]}</p>
-        </section>
+        </Collapsible>
 
         {source && parts.count > 0 && (
-          <section>
-            <h2>Material</h2>
+          <Collapsible title="Material">
             <p className="help">
               Cada pieza conexa del modelo lleva su propio material; la pieza 1 es la más grande (en un
               coche, la carrocería). El visor pinta con el material cuando desactivas el modo presión.
@@ -655,9 +750,31 @@ export default function App() {
               {parts.count} pieza{parts.count !== 1 ? 's' : ''} detectada{parts.count !== 1 ? 's' : ''} ·
               materiales guardados con el modelo
             </p>
-          </section>
+          </Collapsible>
         )}
 
+        <Collapsible title="Qué estás viendo">
+          <p className="help">
+            Velocidad: muestra a qué velocidad se mueve el aire en cada punto. La banda oscura que deja el
+            modelo es la estela, aire que pierde velocidad por la fricción y la forma del cuerpo.
+          </p>
+          <p className="help">
+            Presión: donde el aire choca contra el modelo se frena y sube (rojo en la cara al viento). Donde
+            se acelera, en los bordes y la estela, baja (azul).
+          </p>
+          <p className="help">
+            Vorticidad: mide el giro del aire. Aparece en los bordes de la estela y donde el flujo se separa
+            del cuerpo, señal de turbulencia.
+          </p>
+          <p className="help">
+            Humo: partículas que siguen el flujo para hacer visibles las líneas de corriente y la estela.
+          </p>
+          <p className="note">
+            Glosario: Cd, coeficiente de resistencia (cuánto frena el aire al modelo). Cl, coeficiente de
+            carga (fuerza vertical). Re, número de Reynolds (relación entre inercia y viscosidad). Estela,
+            zona de aire turbulento y lento que deja el modelo al pasar.
+          </p>
+        </Collapsible>
         <section className="sticky">
           <h2>Simulación</h2>
           <button className="go" onClick={() => void simulate()} disabled={!setup || busy}>
@@ -683,19 +800,23 @@ export default function App() {
                 <div className="bar-fill" style={{ width: `${(100 * status.step) / Math.max(1, status.steps)}%` }} />
                 <div className="bar-life" style={{ width: `${Math.min(100, Math.round((100 * status.step) / Math.max(1, status.steps))) + 8}%` }} />
               </div>
-              <p className="bar-label">Paso {status.step} de {status.steps} · {Math.round(status.mlups)} MLUPS</p>
+              <p className="bar-label">Paso {status.step} de {status.steps} · {Math.round(status.mlups)} MLUPS · ETA: {eta ? formatDuration(eta) : '—'}</p>
             </div>
           )}
           {error && <p className="error">{error}</p>}
         </section>
 
         {result && job && (
-          <section>
-            <h2>Resultado</h2>
+          <Collapsible title="Resultado" open>
             <Sparkline rows={rows} area={job.area} />
             <CdChart rows={rows} area={job.area} />
+            {cv && (
+              <p className="result-note">
+                Convergencia: {cv.stable ? 'estable' : 'estabilizándose'} · Cd {cv.cd.toFixed(3)} · variación ±{cv.variation.toFixed(3)} en los últimos intervalos
+              </p>
+            )}
             <p className="result-note">{phase === 'done' ? 'Media del último tramo de la simulación.' : 'Media provisional: el flujo aún se está desarrollando.'}</p>
-          </section>
+          </Collapsible>
         )}
       </aside>
 

@@ -1,11 +1,14 @@
 // Dimensionado del túnel, presets de calidad y estimaciones de tiempo y memoria.
 import type { Grid, Mesh } from './import/types'
 
-/** Celdas por modo de calidad. El vóxel sale del tamaño del túnel, que depende del modelo. */
+/** Celdas por modo de calidad. El vóxel sale del tamaño del túnel, que depende del modelo.
+ *  La precisión de Cd está validada con una esfera a Re 100; a más Reynolds el error crece.
+ */
 export const QUALITY = {
-  rapido: { label: 'Rápido', cells: 3e6 },
-  estandar: { label: 'Estándar', cells: 15e6 },
-  fino: { label: 'Fino', cells: 45e6 },
+  rapido: { label: 'Rápido', cells: 3e6, precision: '±20 %' },
+  estandar: { label: 'Estándar', cells: 12e6, precision: '±15 %' },
+  fino: { label: 'Fino', cells: 30e6, precision: '±10 %' },
+  ultra: { label: 'Ultra', cells: 55e6, precision: '±8 %' },
 } as const
 export type Quality = keyof typeof QUALITY
 

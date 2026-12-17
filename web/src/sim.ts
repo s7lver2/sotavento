@@ -81,8 +81,17 @@ export function tunnelFor(size: Size): { length: number; width: number; height: 
   return { length: 2.5 * size.l, width: 5 * size.w, height: 2.5 * size.h, clearance: 0.8 * size.l }
 }
 
+/** Rejilla de la mitad del túnel (simulación con simetría en y). */
+export interface HalfGrid {
+  nx: number
+  ny: number // ny de la rejilla completa / 2
+  nz: number
+  voxel: number
+}
+
 export interface Plan {
   grid: Grid
+  halfGrid: HalfGrid | null
   tunnel: { length: number; width: number; height: number }
   clearance: number
   cells: number
@@ -93,20 +102,25 @@ export interface Plan {
   gigabytes: number
 }
 
-export function plan(size: Size, quality: Quality): Plan {
+export function plan(size: Size, quality: Quality, symmetry = false): Plan {
   const tunnel = tunnelFor(size)
   const voxel = niceVoxel(Math.cbrt((tunnel.length * tunnel.width * tunnel.height) / QUALITY[quality].cells))
+  let ny = Math.ceil(tunnel.width / voxel)
+  if (symmetry) ny = 2 * Math.ceil(ny / 2) // par: el plano de simetría cae en una cara de celda
+  const width = ny * voxel
   const grid: Grid = {
     nx: Math.ceil(tunnel.length / voxel),
-    ny: Math.ceil(tunnel.width / voxel),
+    ny,
     nz: Math.ceil(tunnel.height / voxel),
     voxel,
   }
-  const cells = grid.nx * grid.ny * grid.nz
+  const half = symmetry ? { nx: grid.nx, ny: grid.ny / 2, nz: grid.nz, voxel } : null
+  const cells = half ? grid.nx * half.ny * grid.nz : grid.nx * grid.ny * grid.nz
   const steps = Math.round((FLOW_THROUGHS * grid.nx) / U_LATTICE / 100) * 100
   return {
     grid,
-    tunnel,
+    halfGrid: half,
+    tunnel: { ...tunnel, width },
     clearance: tunnel.clearance,
     cells,
     steps,

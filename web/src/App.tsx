@@ -34,6 +34,15 @@ import { Viewer, type FieldKind, type RakeConfig, type SmokeMode } from './viewe
 type Phase = 'idle' | 'voxelizing' | 'running' | 'done' | 'error'
 type Axis = 0 | 1 | 2
 
+interface Comparison {
+  jobA: Job | null
+  jobB: Job | null
+  cdA: number | null
+  cdB: number | null
+  cdDiff: number | null
+  note: string
+}
+
 interface Source {
   name: string
   mesh: Mesh
@@ -285,6 +294,14 @@ export default function App() {
   const [symmetry, setSymmetry] = useState(true)
   const [symmetric, setSymmetric] = useState<boolean | null>(null)
   const [storage, setStorage] = useState<0 | 1>(0)
+  const [comparison, setComparison] = useState<Comparison>({
+    jobA: null,
+    jobB: null,
+    cdA: null,
+    cdB: null,
+    cdDiff: null,
+    note: ''
+  })
   const [field, setField] = useState<FieldKind>('speed')
   const [slice, setSlice] = useState<number | null>(0.5)
   const [sliceAxis, setSliceAxis] = useState<0 | 1 | 2>(1)

@@ -1,0 +1,21 @@
+{
+  "id": "coche-khronos-toycar",
+  "name": "Toy Car (Khronos)",
+  "category": "Coches de calle",
+  "license": "CC0 1.0",
+  "author": "Khronos Group (glTF-Sample-Assets)",
+  "source": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/ToyCar/glTF-Binary/ToyCar.glb",
+  "length": 4,
+  "min": [
+    1,
+    -0.3859556317329407,
+    -2.9556684211229367e-8
+  ],
+  "max": [
+    5,
+    3.5859556198120117,
+    1.5587886571884155
+  ],
+  "triangles": 108936,
+  "vertices": 56394
+}

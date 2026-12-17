@@ -1,0 +1,21 @@
+{
+  "id": "nasaj-space-shuttle-a",
+  "name": "Space Shuttle (A)",
+  "category": "Naves y espacio",
+  "license": "Dominio público (NASA)",
+  "author": "NASA",
+  "source": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Space%20Shuttle%20(A)/Space%20Shuttle%20(A).glb",
+  "length": 37.2,
+  "min": [
+    0.9999997019767761,
+    -7.193672180175781,
+    -3.9155807485258265e-8
+  ],
+  "max": [
+    38.20000076293945,
+    10.393671989440918,
+    12.64544677734375
+  ],
+  "triangles": 212608,
+  "vertices": 112223
+}

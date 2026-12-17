@@ -15,6 +15,7 @@ struct Params {
   float cs = 0.0f;        // constante de Smagorinsky (0 = BGK puro)
   float tauMax = 1.0f;    // límite superior de τ efectivo
   unsigned pad0 = 0;
+  unsigned storage = 0;  // 0 = float32, 1 = half (poblaciones en __half guardando f_i - w_i)
 };
 
 // Factor de punto fijo para acumular la fuerza sobre el sólido. Con 1e-4 (lo que usa el solver del

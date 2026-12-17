@@ -4,6 +4,7 @@
 #include "solver.h"
 
 #include <cuda_runtime.h>
+#include <cuda_fp16.h>
 
 #include <stdexcept>
 #include <string>
@@ -17,6 +18,41 @@ void check(cudaError_t e, const char* what) {
   if (e != cudaSuccess) throw std::runtime_error(std::string(what) + ": " + cudaGetErrorString(e));
 }
 
+// Pesos D3Q19 legibles desde el host (W es __device__ y no se puede leer en setState).
+constexpr float kW[Q] = {1.0f / 3.0f, 1.0f / 18.0f, 1.0f / 18.0f, 1.0f / 18.0f, 1.0f / 18.0f,
+                         1.0f / 18.0f, 1.0f / 18.0f, 1.0f / 36.0f, 1.0f / 36.0f, 1.0f / 36.0f,
+                         1.0f / 36.0f, 1.0f / 36.0f, 1.0f / 36.0f, 1.0f / 36.0f, 1.0f / 36.0f,
+                         1.0f / 36.0f, 1.0f / 36.0f, 1.0f / 36.0f, 1.0f / 36.0f};
+
+// Almacenamiento de poblaciones: float32 tal cual, o __half guardando f_i - w_i (la aritmética se
+// hace siempre en float32; al leer se suma w_i, al escribir se resta w_i).
+template <bool Half>
+struct Storage;
+
+template <>
+struct Storage<false> {
+  using T = float;
+  __device__ __forceinline__ static float load(const T* base, size_t idx, int /*q*/) {
+    return base[idx];
+  }
+  __device__ __forceinline__ static void store(T* base, size_t idx, float v, int /*q*/) {
+    base[idx] = v;
+  }
+  __device__ __forceinline__ static float sdf(const T* base, size_t idx) { return base[idx]; }
+};
+
+template <>
+struct Storage<true> {
+  using T = __half;
+  __device__ __forceinline__ static float load(const T* base, size_t idx, int q) {
+    return __half2float(base[idx]) + W[q];
+  }
+  __device__ __forceinline__ static void store(T* base, size_t idx, float v, int q) {
+    base[idx] = __float2half(v - W[q]);
+  }
+  __device__ __forceinline__ static float sdf(const T* base, size_t idx) { return __half2float(base[idx]); }
+};
+
 // Hilos en x contiguos: la lectura de fIn es coalescente.
 const dim3 kBlock(32, 4, 2);
 
@@ -27,7 +63,8 @@ dim3 gridFor(unsigned nx, unsigned ny, unsigned nz) {
 }  // namespace
 
 // Equilibrio con velocidad (u, 0, 0) en todas las celdas.
-__global__ void initKernel(Params P, float* __restrict__ fOut, float u) {
+template <bool Half>
+__global__ void initKernel(Params P, typename Storage<Half>::T* __restrict__ fOut, float u) {
   const unsigned x = blockIdx.x * blockDim.x + threadIdx.x;
   const unsigned y = blockIdx.y * blockDim.y + threadIdx.y;
   const unsigned z = blockIdx.z * blockDim.z + threadIdx.z;
@@ -38,7 +75,8 @@ __global__ void initKernel(Params P, float* __restrict__ fOut, float u) {
 #pragma unroll
   for (int i = 0; i < Q; i++) {
     const float cu = CX[i] * u;
-    fOut[i * N + n] = W[i] * (1.0f + 3.0f * cu + 4.5f * cu * cu - u2);
+    const float val = W[i] * (1.0f + 3.0f * cu + 4.5f * cu * cu - u2);
+    Storage<Half>::store(fOut, i * N + n, val, i);
   }
 }
 
@@ -46,8 +84,11 @@ __global__ void initKernel(Params P, float* __restrict__ fOut, float u) {
 // mode = 0: caja periódica. mode = 1: túnel de viento (flujo en +x). mode = 2: cavidad con tapa
 // móvil en +x (z = nz), paredes fijas en x y en el suelo, y periódico.
 // wallMode = 0: rebote simple. wallMode = 1: rebote interpolado con el campo de distancias.
-__global__ void stepKernel(Params P, const float* __restrict__ fIn, float* __restrict__ fOut,
-                           const unsigned char* __restrict__ mat, const float* __restrict__ sdf,
+template <bool Half>
+__global__ void stepKernel(Params P, const typename Storage<Half>::T* __restrict__ fIn,
+                           typename Storage<Half>::T* __restrict__ fOut,
+                           const unsigned char* __restrict__ mat,
+                           const typename Storage<Half>::T* __restrict__ sdf,
                            unsigned long long* __restrict__ force) {
   __shared__ unsigned long long wgForce[3];
   const unsigned tid = threadIdx.x + blockDim.x * (threadIdx.y + blockDim.y * threadIdx.z);
@@ -94,7 +135,7 @@ __global__ void stepKernel(Params P, const float* __restrict__ fIn, float* __res
         const int px = (sx + nx) % nx;
         const int py = (sy + ny) % ny;
         const int pz = (sz + nz) % nz;
-        v = fIn[i * N + (size_t)(px + nx * (py + ny * pz))];
+        v = Storage<Half>::load(fIn, i * N + (size_t)(px + nx * (py + ny * pz)), i);
         handled = true;
       } else if (P.mode == 1) {
         if (sx < 0) {
@@ -104,14 +145,14 @@ __global__ void stepKernel(Params P, const float* __restrict__ fIn, float* __res
           handled = true;
         } else if (sx >= nx) {
           // Salida: gradiente nulo.
-          v = fIn[i * N + n];
+          v = Storage<Half>::load(fIn, i * N + n, i);
           handled = true;
         } else if (outY || outZ) {
           // Laterales, techo y suelo: deslizamiento libre (reflexión especular).
           int m = i;
           if (outY) m = MIRROR_Y[m];
           if (outZ) m = MIRROR_Z[m];
-          v = fIn[m * N + n];
+          v = Storage<Half>::load(fIn, m * N + n, m);
           handled = true;
         }
       } else {
@@ -119,16 +160,16 @@ __global__ void stepKernel(Params P, const float* __restrict__ fIn, float* __res
           // Tapa móvil: rebote con velocidad de pared (con ρ de pared ≈ 1). Las diagonales de las
           // esquinas superiores también van por aquí: si una se trata como pared fija, la corrección
           // de la otra no se compensa y aparece una fuente/sumidero de masa en cada esquina.
-          v = fIn[OPP[i] * N + n] + 6.0f * W[i] * CX[i] * P.uIn;
+          v = Storage<Half>::load(fIn, OPP[i] * N + n, OPP[i]) + 6.0f * W[i] * CX[i] * P.uIn;
           handled = true;
         } else if (sx < 0 || sx >= nx || sz < 0) {
           // Paredes fijas.
-          v = fIn[OPP[i] * N + n];
+          v = Storage<Half>::load(fIn, OPP[i] * N + n, OPP[i]);
           handled = true;
         } else if (outY) {
           // Laterales periódicos: la cavidad es 2D en el plano x-z. La fuente es (sx, sy, sz) con sy envuelto.
           const int py = (sy + ny) % ny;
-          v = fIn[i * N + (size_t)(sx + nx * (py + ny * sz))];
+          v = Storage<Half>::load(fIn, i * N + (size_t)(sx + nx * (py + ny * sz)), i);
           handled = true;
         }
       }
@@ -136,26 +177,26 @@ __global__ void stepKernel(Params P, const float* __restrict__ fIn, float* __res
         const size_t s = (size_t)sx + (size_t)nx * (sy + (size_t)ny * sz);
         if (mat[s] != 0) {
           // Sólido. La fuerza sobre el sólido es -(f_i + f_opp(i)) c_i.
-          const float fb = fIn[OPP[i] * N + n];
+          const float fb = Storage<Half>::load(fIn, OPP[i] * N + n, OPP[i]);
           v = fb;
           if (P.wallMode == 1) {
             // Rebote interpolado. El muro está a δ del nodo fluido, δ = sdf(x) / (sdf(x) - sdf(x - c_i)).
             // δ ≤ ½: la población que llega a x en t+1 estaba en t entre x y x + c_i.
             // δ > ½: estaba entre x y el muro; en el muro vale el equilibrio con velocidad de pared nula.
-            const float delta = sdf[n] / (sdf[n] - sdf[s]);
+            const float delta = Storage<Half>::sdf(sdf, n) / (Storage<Half>::sdf(sdf, n) - Storage<Half>::sdf(sdf, s));
             if (delta <= 0.5f) {
               const int qx = x + CX[i];
               const int qy = y + CY[i];
               const int qz = z + CZ[i];
               if (qx >= 0 && qx < nx && qy >= 0 && qy < ny && qz >= 0 && qz < nz) {
                 const size_t q = (size_t)qx + (size_t)nx * (qy + (size_t)ny * qz);
-                if (mat[q] == 0) v = 2.0f * delta * fb + (1.0f - 2.0f * delta) * fIn[OPP[i] * N + q];
+                if (mat[q] == 0) v = 2.0f * delta * fb + (1.0f - 2.0f * delta) * Storage<Half>::load(fIn, OPP[i] * N + q, OPP[i]);
               }
             } else {
               if (rhoWall < 0.0f) {
                 rhoWall = 0.0f;
 #pragma unroll
-                for (int j = 0; j < Q; j++) rhoWall += fIn[j * N + n];
+                for (int j = 0; j < Q; j++) rhoWall += Storage<Half>::load(fIn, j * N + n, j);
               }
               const float w = (2.0f * delta - 1.0f) / delta;
               v = (1.0f - w) * fb + w * W[i] * rhoWall;
@@ -166,7 +207,7 @@ __global__ void stepKernel(Params P, const float* __restrict__ fIn, float* __res
           fy -= p * CY[i];
           fz -= p * CZ[i];
         } else {
-          v = fIn[i * N + s];
+          v = Storage<Half>::load(fIn, i * N + s, i);
         }
       }
       f[i] = v;
@@ -222,7 +263,7 @@ __global__ void stepKernel(Params P, const float* __restrict__ fIn, float* __res
         const float feq0 = W[i] * (1.0f + 3.0f * cu0 + 4.5f * cu0 * cu0 - 1.5f * P.uIn * P.uIn);
         out = out + sigma * (feq0 - out);
       }
-      fOut[i * N + n] = out;
+      Storage<Half>::store(fOut, i * N + n, out, i);
     }
   }
 
@@ -242,8 +283,9 @@ __global__ void stepKernel(Params P, const float* __restrict__ fIn, float* __res
 
 // Macro-campos (ρ, u) de 1 de cada s celdas por eje. Las celdas sólidas conservan el estado
 // inicial: el consumidor del snapshot debe enmascararlas con el material.
-__global__ void macroKernel(Params P, const float* __restrict__ f, float* __restrict__ out, unsigned s,
-                            unsigned mx, unsigned my, unsigned mz) {
+template <bool Half>
+__global__ void macroKernel(Params P, const typename Storage<Half>::T* __restrict__ f, float* __restrict__ out,
+                            unsigned s, unsigned mx, unsigned my, unsigned mz) {
   const unsigned i = blockIdx.x * blockDim.x + threadIdx.x;
   const unsigned j = blockIdx.y * blockDim.y + threadIdx.y;
   const unsigned k = blockIdx.z * blockDim.z + threadIdx.z;
@@ -256,7 +298,7 @@ __global__ void macroKernel(Params P, const float* __restrict__ f, float* __rest
   float uz = 0.0f;
 #pragma unroll
   for (int q = 0; q < Q; q++) {
-    const float v = f[q * N + n];
+    const float v = Storage<Half>::load(f, q * N + n, q);
     rho += v;
     ux += CX[q] * v;
     uy += CY[q] * v;
@@ -278,23 +320,26 @@ LbmCuda::LbmCuda(const Params& p, const std::vector<unsigned char>& mat, const s
   if (sdf && sdf->size() != N) throw std::runtime_error("sdf: tamaño incorrecto");
   if (p.wallMode == 1 && !sdf) throw std::runtime_error("wall_mode 1 necesita sdf");
 
+  const bool half = p_.storage == 1;
+  const size_t popElem = half ? sizeof(__half) : sizeof(float);
+  const size_t sdfElem = half ? sizeof(__half) : sizeof(float);
   size_t freeBytes = 0;
   size_t totalBytes = 0;
   check(cudaMemGetInfo(&freeBytes, &totalBytes), "cudaMemGetInfo");
-  const size_t popBytes = 2 * N * Q * sizeof(float);
-  const size_t need = popBytes + N + (sdf ? N * sizeof(float) : 0) + (size_t)(1 << 20);
+  const size_t popBytes = 2 * N * Q * popElem;
+  const size_t need = popBytes + N + (sdf ? N * sdfElem : 0) + (size_t)(1 << 20);
   if (need > freeBytes) {
     throw std::runtime_error("memoria de GPU insuficiente: se necesitan " + std::to_string(need >> 20) +
                              " MiB y hay " + std::to_string(freeBytes >> 20) + " MiB libres");
   }
 
-  check(cudaMalloc(&a_, N * Q * sizeof(float)), "cudaMalloc (poblaciones)");
-  check(cudaMalloc(&b_, N * Q * sizeof(float)), "cudaMalloc (poblaciones)");
+  check(cudaMalloc(&a_, N * Q * popElem), "cudaMalloc (poblaciones)");
+  check(cudaMalloc(&b_, N * Q * popElem), "cudaMalloc (poblaciones)");
   check(cudaMalloc(&mat_, N), "cudaMalloc (material)");
-  if (sdf) check(cudaMalloc(&sdf_, N * sizeof(float)), "cudaMalloc (sdf)");
+  if (sdf) check(cudaMalloc(&sdf_, N * sdfElem), "cudaMalloc (sdf)");
   check(cudaMalloc(&force_, 3 * sizeof(unsigned long long)), "cudaMalloc (fuerza)");
   check(cudaMemcpy(mat_, mat.data(), N, cudaMemcpyHostToDevice), "cudaMemcpy (material)");
-  if (sdf) check(cudaMemcpy(sdf_, sdf->data(), N * sizeof(float), cudaMemcpyHostToDevice), "cudaMemcpy (sdf)");
+  if (sdf) check(cudaMemcpy(sdf_, sdf->data(), N * sdfElem, cudaMemcpyHostToDevice), "cudaMemcpy (sdf)");
   check(cudaMemset(force_, 0, 3 * sizeof(unsigned long long)), "cudaMemset (fuerza)");
 }
 
@@ -309,21 +354,45 @@ LbmCuda::~LbmCuda() {
 
 void LbmCuda::initUniform(float u) {
   float* dst = even_ ? a_ : b_;
-  initKernel<<<gridFor(p_.nx, p_.ny, p_.nz), kBlock>>>(p_, dst, u);
+  if (p_.storage == 1) {
+    initKernel<true><<<gridFor(p_.nx, p_.ny, p_.nz), kBlock>>>(p_, reinterpret_cast<__half*>(dst), u);
+  } else {
+    initKernel<false><<<gridFor(p_.nx, p_.ny, p_.nz), kBlock>>>(p_, dst, u);
+  }
   check(cudaGetLastError(), "initKernel");
 }
 
 void LbmCuda::setState(const std::vector<float>& f) {
   const size_t N = (size_t)p_.nx * p_.ny * p_.nz;
   if (f.size() != N * Q) throw std::runtime_error("init: tamaño incorrecto");
-  check(cudaMemcpy(even_ ? a_ : b_, f.data(), N * Q * sizeof(float), cudaMemcpyHostToDevice),
-        "cudaMemcpy (init)");
+  float* dst = even_ ? a_ : b_;
+  if (p_.storage == 1) {
+    const size_t nq = N * Q;
+    std::vector<__half> h(nq);
+    for (size_t idx = 0; idx < nq; ++idx) {
+      const int q = (int)(idx % Q);
+      h[idx] = __float2half(f[idx] - kW[q]);
+    }
+    check(cudaMemcpy(dst, h.data(), nq * sizeof(__half), cudaMemcpyHostToDevice), "cudaMemcpy (init)");
+  } else {
+    check(cudaMemcpy(dst, f.data(), N * Q * sizeof(float), cudaMemcpyHostToDevice),
+          "cudaMemcpy (init)");
+  }
 }
 
 void LbmCuda::advance(int n) {
   const dim3 grid = gridFor(p_.nx, p_.ny, p_.nz);
+  const bool half = p_.storage == 1;
   for (int i = 0; i < n; i++) {
-    stepKernel<<<grid, kBlock>>>(p_, even_ ? a_ : b_, even_ ? b_ : a_, mat_, sdf_, force_);
+    float* src = even_ ? a_ : b_;
+    float* dst = even_ ? b_ : a_;
+    if (half) {
+      stepKernel<true><<<grid, kBlock>>>(p_, reinterpret_cast<const __half*>(src),
+                                         reinterpret_cast<__half*>(dst), mat_,
+                                         reinterpret_cast<const __half*>(sdf_), force_);
+    } else {
+      stepKernel<false><<<grid, kBlock>>>(p_, src, dst, mat_, sdf_, force_);
+    }
     even_ = !even_;
   }
   check(cudaGetLastError(), "stepKernel");
@@ -348,8 +417,13 @@ void LbmCuda::readMacro(int s, std::vector<float>& out, unsigned dims[3]) {
     check(cudaMalloc(&macro_, bytes), "cudaMalloc (macro)");
     macroBytes_ = bytes;
   }
-  macroKernel<<<gridFor(dims[0], dims[1], dims[2]), kBlock>>>(p_, even_ ? a_ : b_, macro_, (unsigned)s,
-                                                               dims[0], dims[1], dims[2]);
+  if (p_.storage == 1) {
+    macroKernel<true><<<gridFor(dims[0], dims[1], dims[2]), kBlock>>>(
+        p_, reinterpret_cast<const __half*>(even_ ? a_ : b_), macro_, (unsigned)s, dims[0], dims[1], dims[2]);
+  } else {
+    macroKernel<false><<<gridFor(dims[0], dims[1], dims[2]), kBlock>>>(
+        p_, even_ ? a_ : b_, macro_, (unsigned)s, dims[0], dims[1], dims[2]);
+  }
   check(cudaGetLastError(), "macroKernel");
   out.resize(4 * nc);
   check(cudaMemcpy(out.data(), macro_, bytes, cudaMemcpyDeviceToHost), "cudaMemcpy (macro)");

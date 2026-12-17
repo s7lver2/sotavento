@@ -357,6 +357,27 @@
     "vertices": 16359
   },
   {
+    "id": "coche-khronos-toycar",
+    "name": "Toy Car (Khronos)",
+    "category": "Coches de calle",
+    "license": "CC0 1.0",
+    "author": "Khronos Group (glTF-Sample-Assets)",
+    "source": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/ToyCar/glTF-Binary/ToyCar.glb",
+    "length": 4,
+    "min": [
+      1,
+      -0.3859556317329407,
+      -2.9556684211229367e-8
+    ],
+    "max": [
+      5,
+      3.5859556198120117,
+      1.5587886571884155
+    ],
+    "triangles": 108936,
+    "vertices": 56394
+  },
+  {
     "id": "edificio-mint-abandoned-cabin",
     "name": "Abandoned Cabin",
     "category": "Objetos y edificios",
@@ -504,6 +525,27 @@
     "vertices": 18940
   },
   {
+    "id": "nasaj-space-shuttle-a",
+    "name": "Space Shuttle (A)",
+    "category": "Naves y espacio",
+    "license": "Dominio público (NASA)",
+    "author": "NASA",
+    "source": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Space%20Shuttle%20(A)/Space%20Shuttle%20(A).glb",
+    "length": 37.2,
+    "min": [
+      0.9999997019767761,
+      -7.193672180175781,
+      -3.9155807485258265e-8
+    ],
+    "max": [
+      38.20000076293945,
+      10.393671989440918,
+      12.64544677734375
+    ],
+    "triangles": 212608,
+    "vertices": 112223
+  },
+  {
     "id": "objeto-mint-40-foot-shipping-container",
     "name": "40 Foot Shipping Container",
     "category": "Objetos y edificios",
@@ -586,6 +628,48 @@
     ],
     "triangles": 6310,
     "vertices": 4596
+  },
+  {
+    "id": "si-apollo-11-cm",
+    "name": "Command Module, Apollo 11",
+    "category": "Naves y espacio",
+    "license": "CC0 1.0",
+    "author": "Smithsonian Institution (NASM)",
+    "source": "https://huggingface.co/datasets/hugging-3d/smithsonian-3d-objects",
+    "length": 3.9,
+    "min": [
+      1,
+      -0.34999987483024597,
+      2.3509938440469114e-9
+    ],
+    "max": [
+      4.471126079559326,
+      3.549999952316284,
+      3.5019948482513428
+    ],
+    "triangles": 481452,
+    "vertices": 259019
+  },
+  {
+    "id": "si-bell-x-1",
+    "name": "Bell X-1",
+    "category": "Aviones y alas",
+    "license": "CC0 1.0",
+    "author": "Smithsonian Institution (NASM)",
+    "source": "https://huggingface.co/datasets/hugging-3d/smithsonian-3d-objects",
+    "length": 9.4,
+    "min": [
+      1,
+      -2.273404598236084,
+      -1.087985812553427e-9
+    ],
+    "max": [
+      10.399999618530273,
+      5.473404884338379,
+      2.8884992599487305
+    ],
+    "triangles": 99755,
+    "vertices": 49811
   },
   {
     "id": "tren-kenney-locomotive",

@@ -62,6 +62,16 @@ def request(method: str, url: str, body: object = None, headers: dict | None = N
         return e.code, dict(e.headers), e.read()
 
 
+def request_raw(method: str, url: str, data: bytes):
+    """Envía bytes crudos (sin JSON). Devuelve (status, cabeceras, datos)."""
+    req = urllib.request.Request(url, data=data, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, dict(r.headers), r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, dict(e.headers), e.read()
+
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -144,7 +154,9 @@ def main() -> int:
             status == 200
             and health["ok"] is True
             and health["engine"] == str(ENGINE)
-            and isinstance(health["gpu"], str),
+            and isinstance(health["gpu"], str)
+            and "vramFree" in health
+            and "vramTotal" in health,
             health,
         )
 
@@ -216,6 +228,46 @@ def main() -> int:
 
         status, _, _ = request("GET", f"{base}/api/jobs/{'0' * 32}")
         check("trabajo inexistente -> 404", status == 404, status)
+
+        # --- camino nuevo: POST case, PUT adjunto crudo, POST start ---
+        material3 = bytes(NX * NY * NZ)
+        status, _, body = request("POST", f"{base}/api/jobs", {"case": CASE})
+        job3 = json.loads(body).get("id", "")
+        check("POST solo case crea trabajo (sin motor)", status == 200 and len(job3) == 32, body)
+        check(
+            "solo case.txt existe, ningún adjunto",
+            (jobs / job3 / "case.txt").is_file()
+            and not (jobs / job3 / "material.u8").exists(),
+        )
+        status, _, _ = request_raw("PUT", f"{base}/api/jobs/{job3}/files/material.u8", material3)
+        check("PUT material.u8 en crudo -> 200", status == 200, status)
+        check("material.u8 escrito igual", (jobs / job3 / "material.u8").read_bytes() == material3)
+        status, _, _ = request_raw("PUT", f"{base}/api/jobs/{job3}/files/evil.txt", b"x")
+        check("PUT nombre no permitido -> 400", status == 400, status)
+        status, _, body = request("POST", f"{base}/api/jobs/{job3}/start")
+        check("POST start arranca el motor", status == 200, body)
+        deadline = time.time() + 60
+        state3 = {}
+        while time.time() < deadline:
+            status, _, body = request("GET", f"{base}/api/jobs/{job3}")
+            state3 = json.loads(body)
+            if state3.get("state") != "running":
+                break
+            time.sleep(0.2)
+        check(
+            "trabajo nuevo llega a done",
+            state3.get("state") == "done" and state3.get("step") == STEPS and state3.get("id") == job3,
+            state3,
+        )
+        limpio = False
+        for _ in range(50):
+            if (not (jobs / job3 / "material.u8").exists()
+                    and (jobs / job3 / "case.txt").is_file()
+                    and (jobs / job3 / "engine.log").is_file()):
+                limpio = True
+                break
+            time.sleep(0.2)
+        check("limpieza: adjunto borrado, case.txt y engine.log conservados", limpio)
 
         # --- cancelar un trabajo en curso (con un adjunto comprimido) ---
         status, _, body = request(

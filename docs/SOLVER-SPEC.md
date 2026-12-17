@@ -159,9 +159,10 @@ El túnel se dimensiona a partir del modelo: 2,2 × su largo, 5 × su ancho y 2,
 
 | Modo | Celdas | VRAM | Tiempo (RTX 4070 SUPER, CUDA) |
 |---|---|---|---|
-| Rápido | 3 M | 0,45 GB | ~30 s |
-| Estándar | 15 M | 2,2 GB | ~3 min |
-| Fino | 45 M | 6,7 GB | ~14 min |
+| Rápido | 3 M | 0,5 GB | ~30 s |
+| Estándar | 12 M | 1,8 GB | ~3 min |
+| Fino | 30 M | 4,5 GB | ~11 min |
+| Ultra | 55 M | 8,2 GB | ~24 min |
 
 Tiempos para un coche de 5,5 m con 6 tiempos de paso del flujo por el dominio. Memoria: 152 B/celda (poblaciones) + 5 B/celda (material y SDF). Rendimiento medido del motor CUDA: 1500-2400 MLUPS (37 M de celdas con 6,2 GB de VRAM en 10 min). El solver del navegador da ~2000 MLUPS, pero el tope de memoria de Windows no le deja pasar de unos 20 M de celdas.
 

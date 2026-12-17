@@ -115,7 +115,7 @@ def check_sphere(work: Path, args) -> bool:
     d, u, re = args.d, args.u, args.re
     case = cases.sphere(work / "sphere", d=d, u=u, re=re, ft=args.ft, nx=args.nx, ny=args.ny, nz=args.nz,
                         wall=args.wall, snapshot_every=args.every, live_downsample=args.downsample,
-                        cs=args.cs, tau_max=args.tau_max, center=args.center)
+                        cs=args.cs, tau_max=args.tau_max, center=args.center, storage=args.storage)
     st = run_engine(case, work / "sphere" / "out", args.verbose)
     rows = np.loadtxt(work / "sphere" / "out" / "forces.csv", delimiter=",", skiprows=1, ndmin=2)
     steps = int(rows[-1, 0])
@@ -159,6 +159,7 @@ def main() -> int:
     ap.add_argument("--wall", default="bounce", choices=["bounce", "interpolated"])
     ap.add_argument("--cs", type=float, default=0.0, help="constante de Smagorinsky (0 = BGK puro)")
     ap.add_argument("--tau-max", type=float, default=1.0, help="límite superior de τ efectivo")
+    ap.add_argument("--storage", choices=["float", "half"], default="float", help="almacenamiento de poblaciones")
     ap.add_argument("--every", type=int, default=100, help="pasos por intervalo")
     ap.add_argument("--downsample", type=int, default=1, help="factor de reducción de los snapshots")
     ap.add_argument("--center", type=float, default=None, help="posición del centro de la esfera en celdas")

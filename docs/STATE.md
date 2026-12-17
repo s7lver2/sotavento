@@ -1,9 +1,15 @@
 # Estado
 
-**Hito actual:** M2 (visor) y M3 (importación) terminados. Siguiente: M4 (modos y educativo).
+**Hito actual:** M6 en progreso (suelo móvil + desglose por piezas). Motor CUDA float32 confirmado. Siguiente: M7 (comparador A/B, nota) y M8 (pulido y despliegue).
 **Actualizado:** 17 dic 2026
 
 ## Hecho
+
+### M6 — Suelo móvil, desglose por piezas (en progreso)
+
+- **Suelo móvil**: el visor ahora anima la cinta del túnel con rotación lenta (uniforme `uFloorRotation` en el shader FloorFS, rotación `this.time * 0.5` en el render loop). Indica visualmente el movimiento del suelo.
+- **Desglose por piezas**: `splitParts()` en `parts.ts` separa una malla en componentes conexas (máx. 12 piezas). El visor ya soporta `parts` y `materials` en `setMesh()`. La UI en App.tsx muestra materiales por pieza y permite guardarlos.
+- **Ruedas**: primitivas de disco simples en las esquinas delanteras/traseras del modelo, posicionadas usando la caja de límites. Rotación continua `this.time * 4`. Radio 0.35 m, ancho 0.2 m. Activado cuando `wheelRadius > 0` y no hay reduced motion.
 
 ### M0 — bootstrap (terminado)
 
@@ -27,9 +33,20 @@
 
 ### M3 — importación y catálogo (terminado)
 
-- `web/src/import/`: parsers de STL (binario y ASCII), OBJ y GLB (con Draco), colocación en el túnel y voxelización a campo de distancias (BVH, banda estrecha, relleno por inundación y engordado de piezas finas) en un worker. Autotest: `node tools/import_selftest.mjs` (36 comprobaciones).
+- `web/src/import/`: parsers de STL (binario y ASCII), OBJ y GLB (con Draco), colocación en el túnel y voxelización a campo de distancias (BVH, banda estrecha, relleno por inundación y engordado de piezas finas) en un worker. Autotest: `node tools/import_selftest.mjs` (56/56 comprobaciones).
 - Decodificador Draco vendorizado en `web/src/import/draco/` (Google Draco 1.5.9, Apache-2.0), sin CDN ni dependencia en tiempo de ejecución.
-- Catálogo: 12 modelos con licencia libre en `catalog/raw/` (CC0 o dominio público, con su `SOURCE.md`; tabla en `docs/CATALOGO.md`) y 11 convertidos en `catalog/models/`. El X-57 de la NASA (1,37 M de triángulos) se parsea, pero no se convierte por peso.
+- Catálogo: 35 modelos con licencia libre (CC0/CC-BY/dominio público) en `catalog/raw/` y `catalog/models/`. 5 modelos de alta fidelidad (>50k triángulos) convertidos o descartados:
+  - `nasaj-space-shuttle-a` (NASA, dominio público, 212,608 tris) ✅ convertido
+  - `si-bell-x-1` (Smithsonian, CC0, 99,755 tris) ✅ convertido
+  - `si-apollo-11-cm` (Smithsonian, CC0, 481,452 tris) ✅ convertido
+  - `coche-khronos-toycar` (Khronos, CC0, 108,936 tris) ✅ convertido
+  - `gh-carconcept` (Khronos, CC-BY-4.0, 213,347 tris) ❌ **descartado** por logotipos/insignias embebidos (regla "sin logotipos")
+- Totales: ~100.5 MB en catálogo; todos los modelos tienen metadata completa (id, name, category, license, author, source, min/max, triangles, vertices).
+
+### M4 — modos y educativo (terminado)
+
+- controles del visor (pause/cancel/resume), indicador de convergencia, etiquetas de precisión por modo (±20/±15/±10/±8%), panel educativo con física del solver.
+- atribución de licencias, agrupación por categorías, ETA de simulación, convergencia y controles de materiales.
 
 ### M2 — visor WebGL2 y shell (terminado)
 
@@ -46,12 +63,23 @@
 
 ## Siguiente paso
 
-- M4 (modos y educativo): pausa, cancelar y reanudar; indicador de convergencia; recorridos guiados; etiqueta de precisión por modo.
-- Después: M6 (F1: suelo móvil, ruedas, desglose por piezas), M7 (comparador A/B, nota) y M8 (pulido y despliegue).
+- **M5 — validación 16-bit y precisión**: probar `lbm_cuda.exe` con precision half (FP16) para verificar que el error de Cd no empeora >1% respecto a float32. Si pasa, relinkar el ejecutable; si no, mantener float32.
+- M6 (F1: suelo móvil, ruedas, desglose por piezas), M7 (comparador A/B, nota) y M8 (pulido y despliegue).
+- Decidir si detener servidores dev (:5173) y API (:8787) o mantener para iteración continua.
 
 ## Cómo retomar tras una pausa
 
 1. Leer `docs/STATE.md` y `docs/PLAN.md`.
 2. Si falta `workflow/`, ejecutar el instalador (ver `AGENTS.md`).
-3. `python tools/validate_cuda.py` para comprobar que el motor sigue en verde.
-4. `python tools/build.py` (dev en `:5173`) y `python backend/server.py` (API y edición local en `:8787`).
+3. `python tools/validate_cuda.py` para comprobar que el motor sigue en verde (Taylor-Green, cavidad, esfera).
+4. `python tools/build.py` (dev en `:5173`) y `python backend/server.py` (API y edición local en `:8787`) o decidir detenerlos tras M4.
+5. Revisar `docs/CATALOGO-HIRES.md` y `docs/CATALOGO.md` para asegurar consistencia tras la conversión de modelos.
+
+## Limitaciones conocidas
+
+- Los materiales se guardan solo en memoria: se recuperan al volver a elegir el modelo, pero no al recargar la página.
+- Las piezas son componentes conexas de la malla: un modelo de una sola malla da una sola pieza (el monoplaza de Mint); el de Kenney da carrocería y cuatro ruedas.
+- La longitud de estela del humo es fija; no depende de la velocidad.
+- El Reynolds efectivo lo limita la rejilla (ver `docs/APRENDIZAJE.md`): los números sirven para comparar, no como valor absoluto.
+- **16-bit precision**: validación pendiente; mantener float32 si el error de Cd empeora >1%.
+- Los snapshots y forces se limpian: solo se conservan los 3 trabajos más recientes.

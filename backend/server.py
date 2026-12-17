@@ -44,6 +44,9 @@ _lock = threading.Lock()  # un solo trabajo a la vez: la GPU es una
 _job_id: str | None = None  # trabajo en marcha
 _proc: subprocess.Popen | None = None
 _gpu: str | None = None  # nombre de la GPU, se consulta una vez
+_GPU_CACHE = {"t": 0.0, "free": None, "total": None}  # vramFree/vramTotal en bytes, caché de 5 s
+ATTACHMENTS = ("material.u8", "sdf.f32", "init.f32")
+_monitor: threading.Thread | None = None  # vigila que el motor termine y limpia adjuntos
 
 
 def job_dir(job_id: str) -> Path:
@@ -76,9 +79,78 @@ def kill(proc: subprocess.Popen) -> None:
         subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
 
 
+def gpu_memory() -> tuple[int | None, int | None]:
+    """VRAM libre/total en bytes (nvidia-smi), caché de 5 s; None si falla."""
+    now = time.time()
+    if now - _GPU_CACHE["t"] < 5:
+        return _GPU_CACHE["free"], _GPU_CACHE["total"]
+    try:
+        out = subprocess.run(
+            ["nvidia-smi", "--query-gpu=memory.free,memory.total",
+             "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=10,
+        )
+        if out.returncode == 0:
+            line = out.stdout.strip().splitlines()[0]
+            free, total = (int(x) for x in line.split(","))
+            _GPU_CACHE.update(t=now, free=free * 1024 * 1024, total=total * 1024 * 1024)
+        else:
+            _GPU_CACHE.update(t=now, free=None, total=None)
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+        _GPU_CACHE.update(t=now, free=None, total=None)
+    return _GPU_CACHE["free"], _GPU_CACHE["total"]
+
+
+def cleanup_attachments(d: Path) -> None:
+    """Borra los adjuntos de un trabajo terminado; conserva case.txt, engine.log y snapshots."""
+    for name in ATTACHMENTS:
+        try:
+            (d / name).unlink()
+        except FileNotFoundError:
+            pass
+
+
+def prune_jobs() -> None:
+    """Al arrancar y al crear un trabajo: solo se conservan los 3 más recientes (más el en marcha)."""
+    dirs = [d for d in JOBS.iterdir() if d.is_dir() and re.fullmatch(r"[0-9a-f]{32}", d.name)]
+    dirs.sort(key=lambda d: d.stat().st_mtime, reverse=True)
+    keep = set()
+    with _lock:
+        if _job_id is not None:
+            keep.add(_job_id)
+    for d in dirs[3:]:
+        if d.name in keep:
+            continue
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def _monitor_loop() -> None:
+    """Espera a que acabe el motor y limpia los adjuntos si el estado es terminal."""
+    global _proc, _job_id
+    while True:
+        with _lock:
+            proc = _proc
+            job = _job_id
+        if proc is None:
+            time.sleep(0.2)
+            continue
+        proc.wait()
+        with _lock:
+            still_current = _proc is proc and _job_id == job
+        if still_current and job is not None:
+            status = read_status(JOBS / job / "out")
+            if status.get("state") in ("done", "failed"):
+                cleanup_attachments(JOBS / job)
+        with _lock:
+            if _proc is proc:
+                _proc = None
+                _job_id = None
+
+
 @asynccontextmanager
 async def lifespan(app):
     JOBS.mkdir(parents=True, exist_ok=True)
+    prune_jobs()
     # Lo que quedó en "running" es de otra sesión del servidor: su motor ya no existe.
     for d in JOBS.iterdir():
         out = d / "out"
@@ -86,6 +158,9 @@ async def lifespan(app):
             status = read_status(out)
             if status.get("state") == "running":
                 write_status(out, {**status, "state": "failed", "error": "interrumpido"})
+    global _monitor
+    _monitor = threading.Thread(target=_monitor_loop, daemon=True)
+    _monitor.start()
     yield
     if _proc is not None:
         kill(_proc)
@@ -107,10 +182,14 @@ async def health(request):
                 _gpu = subprocess.run([ENGINE, "--gpu"], capture_output=True, text=True, timeout=30).stdout.strip()
             except (OSError, subprocess.SubprocessError):
                 _gpu = ""
-    return JSONResponse({"ok": True, "engine": ENGINE, "gpu": _gpu})
+    vram_free, vram_total = gpu_memory()
+    return JSONResponse({"ok": True, "engine": ENGINE, "gpu": _gpu,
+                         "vramFree": vram_free, "vramTotal": vram_total})
 
 
 async def create_job(request):
+    """POST /api/jobs con {"case": "<texto>"} crea el trabajo y escribe case.txt sin lanzar el motor.
+    El camino antiguo (con "files" en base64) se mantiene: crea, escribe adjuntos y arranca el motor."""
     global _job_id, _proc
     try:
         body = await request.json()
@@ -118,9 +197,10 @@ async def create_job(request):
         raise HTTPException(400, "el cuerpo no es JSON válido")
     if not isinstance(body, dict):
         raise HTTPException(400, "se esperaba un objeto JSON")
-    case, files = body.get("case"), body.get("files") or {}
+    case = body.get("case")
+    files = body.get("files") or {}
     if not isinstance(case, str) or not isinstance(files, dict):
-        raise HTTPException(400, "se esperaba {'case': texto, 'files': {nombre: base64}}")
+        raise HTTPException(400, "se esperaba {'case': texto[, 'files': {nombre: base64}]}")
 
     blobs = []
     for name, data in files.items():
@@ -131,7 +211,6 @@ async def create_job(request):
         except (ValueError, TypeError):
             raise HTTPException(400, f"el adjunto {name} no es base64 válido")
         if name.endswith(".gz"):
-            # Los adjuntos grandes (material y SDF de millones de celdas) viajan comprimidos.
             try:
                 blob = gzip.decompress(blob)
             except OSError:
@@ -148,6 +227,56 @@ async def create_job(request):
         (d / "case.txt").write_text(case, encoding="utf-8", newline="")
         for name, blob in blobs:
             (d / name).write_bytes(blob)
+        started = False
+        if blobs:
+            # Camino antiguo: los adjuntos viajan ya en el cuerpo, así que se arranca el motor ahora.
+            try:
+                with open(d / "engine.log", "wb") as log:
+                    _proc = subprocess.Popen(
+                        [ENGINE, "--case", str(d / "case.txt"), "--out", str(d / "out")],
+                        stdout=log,
+                        stderr=subprocess.STDOUT,
+                        creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+                    )
+            except OSError as e:
+                shutil.rmtree(d, ignore_errors=True)
+                raise HTTPException(503, f"no se pudo lanzar el motor {ENGINE}: {e}")
+            _job_id = job_id
+            started = True
+    prune_jobs()
+    return JSONResponse({"id": job_id})
+
+
+async def put_file(request):
+    """PUT /api/jobs/{id}/files/{name}: escribe los bytes en crudo a disco en streaming."""
+    job_id = request.path_params["job_id"]
+    name = request.path_params["name"]
+    if name not in ATTACHMENTS:
+        raise HTTPException(400, f"adjunto no permitido: {name}")
+    d = job_dir(job_id)
+    max_size = 4 * 1024 ** 3  # 4 GB
+    total = 0
+    with open(d / name, "wb") as f:
+        async for chunk in request.stream():
+            total += len(chunk)
+            if total > max_size:
+                raise HTTPException(400, f"adjunto demasiado grande: {name}")
+            f.write(chunk)
+    return JSONResponse({"ok": True})
+
+
+async def start_job(request):
+    """POST /api/jobs/{id}/start: lanza el motor (409 si otro está en marcha)."""
+    global _job_id, _proc
+    job_id = request.path_params["job_id"]
+    d = job_dir(job_id)
+    if not (d / "case.txt").is_file():
+        raise HTTPException(400, "falta case.txt")
+    if not (d / "material.u8").is_file():
+        raise HTTPException(400, "falta material.u8")
+    with _lock:
+        if _proc is not None and _proc.poll() is None:
+            raise HTTPException(409, "ya hay un trabajo en ejecución")
         try:
             with open(d / "engine.log", "wb") as log:
                 _proc = subprocess.Popen(
@@ -157,7 +286,6 @@ async def create_job(request):
                     creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
                 )
         except OSError as e:
-            shutil.rmtree(d, ignore_errors=True)
             raise HTTPException(503, f"no se pudo lanzar el motor {ENGINE}: {e}")
         _job_id = job_id
     return JSONResponse({"id": job_id})
@@ -201,6 +329,7 @@ async def delete_job(request):
             _job_id = None
     status = {**read_status(out), "state": "failed", "error": "cancelado"}
     write_status(out, status)
+    cleanup_attachments(job_dir(job_id))
     return JSONResponse({**status, "id": job_id})
 
 
@@ -209,6 +338,8 @@ routes = [
     Route("/api/jobs", create_job, methods=["POST"]),
     Route("/api/jobs/{job_id}", get_job),
     Route("/api/jobs/{job_id}", delete_job, methods=["DELETE"]),
+    Route("/api/jobs/{job_id}/files/{name}", put_file, methods=["PUT"]),
+    Route("/api/jobs/{job_id}/start", start_job, methods=["POST"]),
     Route("/api/jobs/{job_id}/forces", get_forces),
     Route("/api/jobs/{job_id}/snapshots", list_snapshots),
     Route("/api/jobs/{job_id}/snapshots/{name}", get_snapshot),

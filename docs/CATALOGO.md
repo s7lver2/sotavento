@@ -2,7 +2,7 @@
 
 **Fecha:** 17 dic 2026
 **Regla de licencias:** solo CC0, CC-BY o dominio público. Sin logotipos ni libreas de equipos o marcas.
-**Alcance:** 32 modelos, 83,95 MB en total (70,11 MB en `raw` + 13,84 MB convertidos en `models`), todos por debajo de 20 MB cada uno.
+**Alcance:** 35 modelos, ~100,5 MB en total (70,11 MB en `raw` + 30,4 MB convertidos en `models`), todos por debajo de 20 MB cada uno.
 
 Los archivos están en `catalog/raw/<id>/`, sin convertir ni procesar, con su `SOURCE.md` (autor, licencia con enlace, URL de origen y fecha de descarga).
 
@@ -42,6 +42,10 @@ Los archivos están en `catalog/raw/<id>/`, sin convertir ni procesar, con su `S
 | `objeto-mint-40-foot-shipping-container` | 40 Foot Shipping Container | Objetos y edificios | GLB | 2,05 MB | 18 664 | Mint (IA) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | https://mint.gg/free-3d-models/40-foot-shipping-container | Contenedor marítimo de 40 pies genérico, sin letras de naviera. Generado por IA. Longitud 12,19 m; ejes: up=y, nose=x. |
 | `edificio-mint-abandoned-cabin` | Abandoned Cabin | Objetos y edificios | GLB | 3,83 MB | 19 648 | Mint (IA) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | https://mint.gg/free-3d-models/abandoned-cabin | Cabaña de troncos abandonada genérica, sin marca ni rótulo. Generado por IA. Longitud 7 m; ejes: up=y, nose=z. |
 | `objeto-mint-concrete-jersey-barrier` | Concrete Jersey Barrier | Objetos y edificios | GLB | 1,58 MB | 19 118 | Mint (IA) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | https://mint.gg/free-3d-models/concrete-jersey-barrier | Barrera de hormigón perfil New Jersey genérica, sin marca ni texto. Generado por IA. Longitud 3,2 m; ejes: up=y, nose=x. |
+| `si-apollo-11-cm` | Command Module, Apollo 11 | Naves y espacio | GLB | 40,2 MB (+8,9 MB convertido) | 481 452 | Smithsonian Institution (NASM) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | https://huggingface.co/datasets/hugging-3d/smithsonian-3d-objects | Escaneo del Smithsonian del Módulo de comando Apolo 11 (alta fidelidad). up=y, nose=z; longitud 3,9 m (diámetro). Malla entera sin decimación: 481 457 triángulos en bruto → 481 452 tras soldadura (5 degenerados descartados). |
+| `si-bell-x-1` | Bell X-1 | Aviones y alas | GLB | 31,2 MB (+1,7 MB convertido) | 99 755 | Smithsonian Institution (NASM) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | https://huggingface.co/datasets/hugging-3d/smithsonian-3d-objects | Escaneo del Smithsonian del Bell X-1. up=y, nose=z; longitud 9,4 m. 103 678 triángulos en bruto → 99 755 tras soldadura (descartados triángulos de la malla «WaterBottle» duplicada/degenerada). |
+| `nasaj-space-shuttle-a` | Space Shuttle (A) | Naves y espacio | GLB | 1,2 MB (+3,7 MB convertido) | 212 608 | NASA | Dominio público (NASA) | https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Space%20Shuttle%20(A)/Space%20Shuttle%20(A).glb | Transbordador orbital real de la NASA. up=y, nose=z; longitud 37,2 m. 212 970 triángulos en bruto → 212 608 tras soldadura (362 degenerados descartados). Sin texturas ni logotipos. |
+| `coche-khronos-toycar` | Toy Car (Khronos) | Coches de calle | GLB | 5,2 MB (+1,9 MB convertido) | 108 936 | Khronos Group (glTF-Sample-Assets) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/ToyCar/glTF-Binary/ToyCar.glb | Coche de juguete de Khronos (misma fuente que `gh-toycar`, eliminado como duplicado). up=y, nose=z; longitud 4,0 m. Sin logotipos. |
 
 **Cómo se midió.** Los triángulos y las cajas envolventes salen de leer la cabecera del archivo (STL) o los *accessors* del glTF (GLB), sin modificar nada. El tamaño es el del archivo principal; en los modelos de Kenney se indica aparte la textura, que el GLB referencia por ruta relativa.
 

@@ -116,11 +116,12 @@ El túnel se dimensiona a partir del modelo: 2,5 × su largo, 5 × su ancho y 2,
 
 | Modo | Celdas | VRAM | Tiempo (RTX 4070 SUPER, CUDA) | Para qué |
 |---|---|---|---|---|
-| Rápido | 3 M | 0,45 GB | ~30 s | Ver el flujo y comparar formas |
-| Estándar | 15 M | 2,2 GB | ~3 min | Cd y Cl comparables entre ejecuciones |
-| Fino | 45 M | 6,7 GB | ~14 min | Mejor estela; solo GPUs de 8 GB o más |
+| Rápido | 3 M | 0,5 GB | ~30 s | Ver el flujo y comparar formas |
+| Estándar | 12 M | 1,8 GB | ~3 min | Cd y Cl comparables entre ejecuciones |
+| Fino | 30 M | 4,5 GB | ~11 min | Mejor estela; GPUs de 6 GB o más |
+| Ultra | 55 M | 8,2 GB | ~24 min | Lo más cerca de un túnel que llegaremos; solo GPUs de 12 GB |
 
-Tiempos para un coche de 5,5 m (túnel de 14 × 10 × 2,5 m), con 6 tiempos de paso del flujo por el dominio y el rendimiento medido del motor CUDA (1500-2400 MLUPS).
+Tiempos para un coche de 5,5 m (túnel de 14 × 10 × 2,5 m), con 6 tiempos de paso del flujo por el dominio y el rendimiento medido del motor CUDA (1500-2400 MLUPS). El tiempo crece más rápido que el número de celdas porque, al afinar el vóxel, también hacen falta más pasos.
 
 **Límite real de memoria:** el tope de 2 GB por buffer de WebGPU no es el único. Windows limita la memoria de GPU que se puede comprometer y una asignación de varios GB puede fallar con `E_OUTOFMEMORY` aunque la GPU tenga memoria libre. La app debe sondear la asignación al elegir modo y bajar de resolución si falla.
 

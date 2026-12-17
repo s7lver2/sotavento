@@ -2,6 +2,19 @@
 
 Una fila por decisión: qué se decidió y por qué. Las nuevas se añaden arriba.
 
+## 17 dic 2026 — M6 (precisión, memoria y entorno)
+
+| Decisión | Por qué |
+|---|---|
+| Colisión BGK regularizada: descartada | Medida en los cinco casos con el motor recompilado: empata con BGK en Taylor-Green (0,63 % frente a 0,72 %), cavidad y esfera a Re 100, empeora la esfera a Re 1000 (24,2 % frente a 14,5 % de error en Cd) y da números idénticos en un coche. Además es ~40 % más lenta. El error a Reynolds alto no está en la colisión, sino en la resolución (escalón ≈ 1,1/D) y el bloqueo del túnel |
+| Sin decimado de mallas | La voxelización no depende del número de triángulos: el X-57 (1 369 522 triángulos) tarda 31 s en una rejilla de 12 M de celdas y el Wright Flyer (149 999) tarda 52 s. La malla se usa entera para el visor y para el solver; el decimador que se había empezado se borró |
+| Subida del caso en crudo (`PUT` por adjunto), sin base64 ni JSON | Un caso de 50 M de celdas son ~220 MB entre material y campo de distancias: en base64 dentro de un JSON la memoria del navegador se dispara. El servidor escribe a disco en streaming |
+| Memoria de GPU en `/api/health` con `nvidia-smi` | La interfaz puede avisar de que un modo no cabe antes de lanzar el motor, sin tocar el motor |
+| Los trabajos terminados pierden sus adjuntos y solo se guardan los 3 últimos | Cada trabajo de ultra ocupa cientos de MB en disco; se conservan `case.txt`, el registro y los snapshots |
+| Entorno de túnel de viento procedural en el visor | Tobera de contracción con rectificador, cinta móvil y plataforma bajo el modelo, difusor con ventilador que gira, tiras de luz y escala. Se dibuja en el pase translúcido, con paredes casi transparentes, para que nunca tape al modelo ni al humo |
+| El suelo se escribe premultiplicado por alfa | Con la mezcla `ONE, ONE_MINUS_SRC_ALPHA` y el color sin premultiplicar, el suelo entero se sumaba al fondo: la placa oscura se volvía gris. Las líneas vuelven a ser lo único que se añade |
+| `tools/shot.mjs`: capturas y pasos de JavaScript con Chrome headless por CDP | El navegador integrado dejó de estar disponible y `--screenshot` se cuelga en páginas que renderizan en bucle. Sirve para verificar el visor sin dependencias |
+
 ## 17 dic 2026 — M5 (motor CUDA y API local)
 
 | Decisión | Por qué |
@@ -15,7 +28,7 @@ Una fila por decisión: qué se decidió y por qué. Las nuevas se añaden arrib
 | El motor CUDA no se toca desde el navegador | El solver WGSL queda como preview; el producto en CUDA es el camino principal |
 | Smagorinsky opcional en el motor CUDA (`smagorinsky_cs`) | A los Reynolds de un coche (10⁵-10⁷) el BGK puro no es estable: τ₀ cae a 0,5. Sin LES no hay modo de viento real |
 | Túnel del producto: 2,2 × largo, 5 × ancho, 2,5 × alto | El bloqueo infla el Cd, y con cuerpos romos y estela grande (un coche) mucho más que con una esfera. Medido con la esfera a D = 32: 1,179 con 6 D de ancho, 1,170 con 10 D y 1,170 con 14 D. El túnel de 10 × 3,2 × 1,6 m que se había supuesto daba un bloqueo del 55 % para un coche |
-| Modos por número de celdas (3 / 15 / 45 M), no por vóxel fijo | El vóxel que cabe depende del tamaño del modelo: un rascacielos y un cono no pueden usar el mismo |
+| Modos por número de celdas (3 / 12 / 30 / 55 M), no por vóxel fijo | El vóxel que cabe depende del tamaño del modelo: un rascacielos y un cono no pueden usar el mismo |
 | Paquetes de M2 (visor) y M3 (importación) en subagentes de NVIDIA, con Nemotron 3.5 Super | Lo pidió el usuario el 17 dic 2026. Cada subagente lleva su paquete de principio a fin (revisar, terminar, validar, informar) y la integración y los commits siguen aquí |
 | El motor resta el término estático de la fuerza (presión ambiente) | Con un sólido cortado por el suelo, como un coche, la suma de enlaces incluye el empuje de la presión ambiente sobre la superficie que falta: salía un Cl de −80 en vez de un valor de orden 1. Para un sólido cerrado el término es exactamente cero, así que la validación no cambia |
 | Viento por τ₀ (0,56 / 0,52 / 0,505), no por Reynolds objetivo | El Reynolds que se puede simular lo limita la rejilla: con τ₀ = 0,5005 el campo de presiones se llena de ruido (ρ entre 0,83 y 1,17 con un coche a 6 cm de vóxel). Cada modo fija τ₀ y la interfaz muestra el Reynolds efectivo |

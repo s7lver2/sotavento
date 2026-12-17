@@ -58,7 +58,8 @@ def cavity(out, n: int = 128, u: float = 0.1, re: float = 100.0, steps: int = 40
 
 def sphere(out, d: int = 24, u: float = 0.1, re: float = 100.0, ft: float = 6.0, nx: int | None = None,
            ny: int | None = None, nz: int | None = None, wall: str = "bounce", snapshot_every: int = 100,
-           live_downsample: int = 1, cs: float = 0.0, tau_max: float = 1.0, center: float | None = None) -> Path:
+           live_downsample: int = 1, cs: float = 0.0, tau_max: float = 1.0, center: float | None = None,
+           storage: str | None = None) -> Path:
     """Esfera en un túnel de viento. Por defecto el túnel mide 9D × 6D × 6D, como en el navegador.
     Con cs > 0 se activa Smagorinsky (necesario a Reynolds alto). `center` es la posición del
     centro en celdas (por defecto, a 2,5 D de la entrada)."""
@@ -80,4 +81,4 @@ def sphere(out, d: int = 24, u: float = 0.1, re: float = 100.0, ft: float = 6.0,
                        u_in=u, sponge_cells=10, sponge_sigma=0.5, wall_mode=wall, steps=steps,
                        snapshot_every=snapshot_every, live_downsample=live_downsample,
                        smagorinsky_cs=cs if cs > 0 else None, tau_max=tau_max if cs > 0 else None,
-                       material="material.u8", sdf="sdf.f32")
+                       material="material.u8", sdf="sdf.f32", storage=storage)

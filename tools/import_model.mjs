@@ -82,6 +82,62 @@ function bboxOf(mesh) {
   return { min: [minX, minY, minZ], max: [maxX, maxY, maxZ] }
 }
 
+/** Solda vértices que coinciden en posición (tol = 1e-6 × diagonal de la caja envolvente),
+ *  reasigna los índices, descarta triángulos degenerados y compacta el array de posiciones. */
+function weldVertices(mesh) {
+  const { positions, indices } = mesh
+  const n = positions.length / 3
+  let minX = Infinity, minY = Infinity, minZ = Infinity
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity
+  for (let v = 0; v < n; v++) {
+    const x = positions[3 * v], y = positions[3 * v + 1], z = positions[3 * v + 2]
+    if (x < minX) minX = x; if (x > maxX) maxX = x
+    if (y < minY) minY = y; if (y > maxY) maxY = y
+    if (z < minZ) minZ = z; if (z > maxZ) maxZ = z
+  }
+  const diag = Math.sqrt((maxX - minX) ** 2 + (maxY - minY) ** 2 + (maxZ - minZ) ** 2) || 1
+  const tol = 1e-6 * diag
+  const scale = 1 / tol
+  let cap = 16
+  while (cap < n * 2) cap *= 2
+  const mask = cap - 1
+  const table = new Int32Array(cap).fill(-1)
+  const remap = new Uint32Array(n)
+  const out = new Float32Array(n * 3)
+  let unique = 0
+  for (let v = 0; v < n; v++) {
+    const x = positions[3 * v], y = positions[3 * v + 1], z = positions[3 * v + 2]
+    const hx = Math.round(x * scale), hy = Math.round(y * scale), hz = Math.round(z * scale)
+    let h = (Math.imul(hx, 73856093) ^ Math.imul(hy, 19349663) ^ Math.imul(hz, 83492791)) & mask
+    for (;;) {
+      const u = table[h]
+      if (u < 0) {
+        table[h] = v
+        remap[v] = unique
+        out[3 * unique] = x
+        out[3 * unique + 1] = y
+        out[3 * unique + 2] = z
+        unique++
+        break
+      }
+      const r = remap[u]
+      if (Math.abs(out[3 * r] - x) <= tol && Math.abs(out[3 * r + 1] - y) <= tol && Math.abs(out[3 * r + 2] - z) <= tol) {
+        remap[v] = r
+        break
+      }
+      h = (h + 1) & mask
+    }
+  }
+  const weldedPositions = out.slice(0, unique * 3)
+  const weldedIndices = []
+  for (let t = 0; t < indices.length; t += 3) {
+    const a = remap[indices[t]], b = remap[indices[t + 1]], c = remap[indices[t + 2]]
+    if (a === b || b === c || a === c) continue // triángulo degenerado
+    weldedIndices.push(a, b, c)
+  }
+  return { positions: weldedPositions, indices: new Uint32Array(weldedIndices) }
+}
+
 /** Escribe un fichero .bin SVMH (little-endian). */
 function writeBin(outPath, mesh) {
   const { positions, indices } = mesh
@@ -258,8 +314,9 @@ async function main() {
 
   const tunnel = { length: 10, width: 3.2, height: 1.6 }
   const placed = place(mesh, { length, upAxis: up, noseAxis: nose, tunnel, inletClearance: 1 })
+  const welded = weldVertices(placed)
 
-  const b = bboxOf(placed)
+  const b = bboxOf(welded)
   const meta = {
     id,
     name: opts.name ?? path.basename(inputPath, ext),
@@ -270,8 +327,8 @@ async function main() {
     length,
     min: b.min,
     max: b.max,
-    triangles: placed.indices.length / 3,
-    vertices: placed.positions.length / 3,
+    triangles: welded.indices.length / 3,
+    vertices: welded.positions.length / 3,
   }
 
   if (opts.preview) {
@@ -285,7 +342,7 @@ async function main() {
   fs.mkdirSync(MODELS_DIR, { recursive: true })
   const binPath = path.join(MODELS_DIR, `${id}.bin`)
   const jsonPath = path.join(MODELS_DIR, `${id}.json`)
-  writeBin(binPath, placed)
+  writeBin(binPath, welded)
   writeJson(jsonPath, meta)
 
   const index = loadIndex().filter((e) => e.id !== id)

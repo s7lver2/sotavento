@@ -92,6 +92,10 @@ Case readCase(const std::string& path) {
     } else if (key == "tau_max") {
       c.p.tauMax = (float)parseNumber(path, lineNo, key, value);
       if (!(c.p.tauMax > 0.5f)) fail(path, lineNo, "tau_max debe ser mayor que 0,5");
+    } else if (key == "storage") {
+      if (value == "0" || value == "float" || value == "float32") c.p.storage = 0;
+      else if (value == "1" || value == "half" || value == "float16") c.p.storage = 1;
+      else fail(path, lineNo, "storage desconocido: " + value);
     } else if (key == "steps") {
       c.steps = parseInt(path, lineNo, key, value);
       if (c.steps < 1) fail(path, lineNo, "steps debe ser mayor que 0");

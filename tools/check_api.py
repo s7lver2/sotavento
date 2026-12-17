@@ -42,6 +42,15 @@ def request(method: str, url: str, body: object = None):
         return e.code, e.read()
 
 
+def request_raw(method: str, url: str, data: bytes):
+    req = urllib.request.Request(url, data=data, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -85,13 +94,22 @@ def main() -> int:
         every, down = 500, 2
         case_file = cases.sphere(tmp / "case", d=args.d, snapshot_every=every, live_downsample=down)
         case = case_file.read_text(encoding="utf-8")
-        files = {name: base64.b64encode((case_file.parent / name).read_bytes()).decode()
-                 for name in ("material.u8", "sdf.f32")}
-        status, body = request("POST", f"{base}/api/jobs", {"case": case, "files": files})
+        # Camino nuevo: POST case, PUT de cada adjunto en crudo, POST start.
+        status, body = request("POST", f"{base}/api/jobs", {"case": case})
         if status != 200:
             print(f"POST /api/jobs → {status}: {body!r}", file=sys.stderr)
             return 1
         job = json.loads(body)["id"]
+        for name in ("material.u8", "sdf.f32"):
+            data = (case_file.parent / name).read_bytes()
+            s, _ = request_raw("PUT", f"{base}/api/jobs/{job}/files/{name}", data)
+            if s != 200:
+                print(f"PUT /api/jobs/{job}/files/{name} → {s}", file=sys.stderr)
+                return 1
+        status, body = request("POST", f"{base}/api/jobs/{job}/start")
+        if status != 200:
+            print(f"POST /api/jobs/{job}/start → {status}: {body!r}", file=sys.stderr)
+            return 1
 
         t0 = time.time()
         state = {}
@@ -124,6 +142,33 @@ def main() -> int:
             print(f"snapshot {name}: {'OK' if ok else 'FALLO'} ({sx}x{sy}x{sz}, paso {step}, {len(body)} bytes)")
             if not ok:
                 return 1
+
+        # Camino antiguo (retrocompatibilidad): case + adjuntos en base64 en un solo POST.
+        case2 = cases.sphere(tmp / "case2", d=max(4, args.d // 2), snapshot_every=every, live_downsample=down)
+        files2 = {name: base64.b64encode((case2.parent / name).read_bytes()).decode()
+                  for name in ("material.u8", "sdf.f32")}
+        status, body = request("POST", f"{base}/api/jobs",
+                               {"case": case2.read_text(encoding="utf-8"), "files": files2})
+        t0 = time.time()
+        while status == 409 and time.time() - t0 < 10:  # deja que el monitor reapee el motor anterior
+            time.sleep(0.5)
+            status, body = request("POST", f"{base}/api/jobs",
+                                   {"case": case2.read_text(encoding="utf-8"), "files": files2})
+        if status != 200:
+            print(f"POST antiguo /api/jobs → {status}: {body!r}", file=sys.stderr)
+            return 1
+        job2 = json.loads(body)["id"]
+        t0 = time.time()
+        while time.time() - t0 < 600:
+            _, body = request("GET", f"{base}/api/jobs/{job2}")
+            st2 = json.loads(body)
+            if st2["state"] != "running":
+                break
+            time.sleep(0.5)
+        print(f"trabajo antiguo {job2[:8]}…: {st2['state']} en {time.time() - t0:.1f} s")
+        if st2.get("state") != "done":
+            print(f"el trabajo antiguo no terminó: {st2}", file=sys.stderr)
+            return 1
     finally:
         server.terminate()
         try:

@@ -1,0 +1,21 @@
+{
+  "id": "barco-mint-wooden-rowboat",
+  "name": "Wooden Rowboat",
+  "category": "Motos, bicis y barcos",
+  "license": "CC0 1.0",
+  "author": "Mint (IA)",
+  "source": "https://mint.gg/free-3d-models/wooden-rowboat",
+  "length": 3.5,
+  "min": [
+    1,
+    0.4682273864746094,
+    -1.0703946173862278e-8
+  ],
+  "max": [
+    4.5,
+    2.7317726612091064,
+    1.509853482246399
+  ],
+  "triangles": 19190,
+  "vertices": 15268
+}

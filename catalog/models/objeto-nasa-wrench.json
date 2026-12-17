@@ -1,0 +1,21 @@
+{
+  "id": "objeto-nasa-wrench",
+  "name": "Wrench (NASA)",
+  "category": "Objetos y edificios",
+  "license": "Dominio público (NASA)",
+  "author": "NASA",
+  "source": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Wrench/Wrench.glb",
+  "length": 0.25,
+  "min": [
+    1,
+    1.5920495986938477,
+    3.289577943377253e-9
+  ],
+  "max": [
+    1.0477170944213867,
+    1.6079503297805786,
+    0.25
+  ],
+  "triangles": 6310,
+  "vertices": 4596
+}

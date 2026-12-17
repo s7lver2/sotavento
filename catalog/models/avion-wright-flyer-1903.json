@@ -1,0 +1,21 @@
+{
+  "id": "avion-wright-flyer-1903",
+  "name": "1903 Wright Flyer",
+  "category": "Aviones y alas",
+  "license": "CC0 1.0",
+  "author": "Smithsonian Institution / Estate of Orville Wright",
+  "source": "https://commons.wikimedia.org/wiki/File:1903WrightFlyer-150k_(Smithsonian_Institution).stl",
+  "length": 12.29,
+  "min": [
+    1.0000001192092896,
+    -4.545000076293945,
+    2.5341357456909464e-8
+  ],
+  "max": [
+    7.436188697814941,
+    7.744999885559082,
+    2.765582323074341
+  ],
+  "triangles": 149999,
+  "vertices": 73249
+}

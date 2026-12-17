@@ -1,0 +1,21 @@
+{
+  "id": "edificio-mint-skyscraper",
+  "name": "Low Poly Skyscraper",
+  "category": "Objetos y edificios",
+  "license": "CC0 1.0",
+  "author": "Mint (IA)",
+  "source": "https://mint.gg/free-3d-models/low-poly-skyscraper",
+  "length": 80,
+  "min": [
+    0.9999998807907104,
+    -7.823405742645264,
+    1.0816450668471589e-7
+  ],
+  "max": [
+    19.882518768310547,
+    11.023406028747559,
+    80
+  ],
+  "triangles": 19714,
+  "vertices": 23553
+}

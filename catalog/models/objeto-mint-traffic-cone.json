@@ -1,0 +1,21 @@
+{
+  "id": "objeto-mint-traffic-cone",
+  "name": "Orange Traffic Cone",
+  "category": "Objetos y edificios",
+  "license": "CC0 1.0",
+  "author": "Mint (IA)",
+  "source": "https://mint.gg/free-3d-models/orange-traffic-cone",
+  "length": 0.75,
+  "min": [
+    1,
+    1.3478699922561646,
+    1.3220411432257606e-8
+  ],
+  "max": [
+    1.499959945678711,
+    1.8521300554275513,
+    0.75
+  ],
+  "triangles": 19368,
+  "vertices": 11267
+}

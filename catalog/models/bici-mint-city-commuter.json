@@ -1,0 +1,21 @@
+{
+  "id": "bici-mint-city-commuter",
+  "name": "City Commuter Bicycle",
+  "category": "Motos, bicis y barcos",
+  "license": "CC0 1.0",
+  "author": "Mint (IA)",
+  "source": "https://mint.gg/free-3d-models/city-commuter-bicycle",
+  "length": 1.8,
+  "min": [
+    1,
+    1.2492738962173462,
+    -7.266577561892973e-9
+  ],
+  "max": [
+    2.799999952316284,
+    1.9507261514663696,
+    1.2915713787078857
+  ],
+  "triangles": 19042,
+  "vertices": 18623
+}

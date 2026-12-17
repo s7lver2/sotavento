@@ -1,0 +1,21 @@
+{
+  "id": "calle-mint-family-sedan",
+  "name": "1990s Family Sedan",
+  "category": "Coches de calle",
+  "license": "CC0 1.0",
+  "author": "Mint (IA)",
+  "source": "https://mint.gg/free-3d-models/1990s-family-sedan",
+  "length": 4.7,
+  "min": [
+    1,
+    0.6054523587226868,
+    -2.2386721809652954e-8
+  ],
+  "max": [
+    5.700000286102295,
+    2.594547748565674,
+    1.512646198272705
+  ],
+  "triangles": 19938,
+  "vertices": 16359
+}

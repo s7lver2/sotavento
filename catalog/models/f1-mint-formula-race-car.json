@@ -1,0 +1,21 @@
+{
+  "id": "f1-mint-formula-race-car",
+  "name": "Formula Race Car",
+  "category": "Coches de F1",
+  "license": "CC0 1.0",
+  "author": "Mint (IA)",
+  "source": "https://mint.gg/free-3d-models/formula-race-car",
+  "length": 5.5,
+  "min": [
+    1,
+    0.5625146627426147,
+    2.978503488293427e-8
+  ],
+  "max": [
+    6.5,
+    2.6374852657318115,
+    1.2812834978103638
+  ],
+  "triangles": 18402,
+  "vertices": 18720
+}

@@ -1,0 +1,21 @@
+{
+  "id": "f1-kenney-race",
+  "name": "Open Wheel Race Car (Car Kit)",
+  "category": "Coches de F1",
+  "license": "CC0 1.0",
+  "author": "Kenney",
+  "source": "https://kenney.nl/assets/car-kit",
+  "length": 5.5,
+  "min": [
+    1,
+    0.2033914029598236,
+    -6.095208324981359e-16
+  ],
+  "max": [
+    6.5,
+    2.9966084957122803,
+    1.5739655494689941
+  ],
+  "triangles": 1952,
+  "vertices": 3090
+}

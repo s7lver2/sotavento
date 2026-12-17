@@ -1,0 +1,233 @@
+[
+  {
+    "id": "avion-wright-flyer-1903",
+    "name": "1903 Wright Flyer",
+    "category": "Aviones y alas",
+    "license": "CC0 1.0",
+    "author": "Smithsonian Institution / Estate of Orville Wright",
+    "source": "https://commons.wikimedia.org/wiki/File:1903WrightFlyer-150k_(Smithsonian_Institution).stl",
+    "length": 12.29,
+    "min": [
+      1.0000001192092896,
+      -4.545000076293945,
+      2.5341357456909464e-8
+    ],
+    "max": [
+      7.436188697814941,
+      7.744999885559082,
+      2.765582323074341
+    ],
+    "triangles": 149999,
+    "vertices": 73249
+  },
+  {
+    "id": "barco-mint-wooden-rowboat",
+    "name": "Wooden Rowboat",
+    "category": "Motos, bicis y barcos",
+    "license": "CC0 1.0",
+    "author": "Mint (IA)",
+    "source": "https://mint.gg/free-3d-models/wooden-rowboat",
+    "length": 3.5,
+    "min": [
+      1,
+      0.4682273864746094,
+      -1.0703946173862278e-8
+    ],
+    "max": [
+      4.5,
+      2.7317726612091064,
+      1.509853482246399
+    ],
+    "triangles": 19190,
+    "vertices": 15268
+  },
+  {
+    "id": "bici-mint-city-commuter",
+    "name": "City Commuter Bicycle",
+    "category": "Motos, bicis y barcos",
+    "license": "CC0 1.0",
+    "author": "Mint (IA)",
+    "source": "https://mint.gg/free-3d-models/city-commuter-bicycle",
+    "length": 1.8,
+    "min": [
+      1,
+      1.2492738962173462,
+      -7.266577561892973e-9
+    ],
+    "max": [
+      2.799999952316284,
+      1.9507261514663696,
+      1.2915713787078857
+    ],
+    "triangles": 19042,
+    "vertices": 18623
+  },
+  {
+    "id": "calle-kenney-sedan",
+    "name": "Sedan (Car Kit)",
+    "category": "Coches de calle",
+    "license": "CC0 1.0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/car-kit",
+    "length": 4.6,
+    "min": [
+      1.0000001192092896,
+      0.24705883860588074,
+      2.279692298141607e-16
+    ],
+    "max": [
+      5.599999904632568,
+      2.9529411792755127,
+      2.3450980186462402
+    ],
+    "triangles": 2032,
+    "vertices": 3184
+  },
+  {
+    "id": "calle-mint-family-sedan",
+    "name": "1990s Family Sedan",
+    "category": "Coches de calle",
+    "license": "CC0 1.0",
+    "author": "Mint (IA)",
+    "source": "https://mint.gg/free-3d-models/1990s-family-sedan",
+    "length": 4.7,
+    "min": [
+      1,
+      0.6054523587226868,
+      -2.2386721809652954e-8
+    ],
+    "max": [
+      5.700000286102295,
+      2.594547748565674,
+      1.512646198272705
+    ],
+    "triangles": 19938,
+    "vertices": 16359
+  },
+  {
+    "id": "edificio-mint-skyscraper",
+    "name": "Low Poly Skyscraper",
+    "category": "Objetos y edificios",
+    "license": "CC0 1.0",
+    "author": "Mint (IA)",
+    "source": "https://mint.gg/free-3d-models/low-poly-skyscraper",
+    "length": 80,
+    "min": [
+      0.9999998807907104,
+      -7.823405742645264,
+      1.0816450668471589e-7
+    ],
+    "max": [
+      19.882518768310547,
+      11.023406028747559,
+      80
+    ],
+    "triangles": 19714,
+    "vertices": 23553
+  },
+  {
+    "id": "f1-kenney-race",
+    "name": "Open Wheel Race Car (Car Kit)",
+    "category": "Coches de F1",
+    "license": "CC0 1.0",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/car-kit",
+    "length": 5.5,
+    "min": [
+      1,
+      0.2033914029598236,
+      -6.095208324981359e-16
+    ],
+    "max": [
+      6.5,
+      2.9966084957122803,
+      1.5739655494689941
+    ],
+    "triangles": 1952,
+    "vertices": 3090
+  },
+  {
+    "id": "f1-mint-formula-race-car",
+    "name": "Formula Race Car",
+    "category": "Coches de F1",
+    "license": "CC0 1.0",
+    "author": "Mint (IA)",
+    "source": "https://mint.gg/free-3d-models/formula-race-car",
+    "length": 5.5,
+    "min": [
+      1,
+      0.5625146627426147,
+      2.978503488293427e-8
+    ],
+    "max": [
+      6.5,
+      2.6374852657318115,
+      1.2812834978103638
+    ],
+    "triangles": 18402,
+    "vertices": 18720
+  },
+  {
+    "id": "objeto-mint-traffic-cone",
+    "name": "Orange Traffic Cone",
+    "category": "Objetos y edificios",
+    "license": "CC0 1.0",
+    "author": "Mint (IA)",
+    "source": "https://mint.gg/free-3d-models/orange-traffic-cone",
+    "length": 0.75,
+    "min": [
+      1,
+      1.3478699922561646,
+      1.3220411432257606e-8
+    ],
+    "max": [
+      1.499959945678711,
+      1.8521300554275513,
+      0.75
+    ],
+    "triangles": 19368,
+    "vertices": 11267
+  },
+  {
+    "id": "objeto-nasa-wrench",
+    "name": "Wrench (NASA)",
+    "category": "Objetos y edificios",
+    "license": "Dominio público (NASA)",
+    "author": "NASA",
+    "source": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Wrench/Wrench.glb",
+    "length": 0.25,
+    "min": [
+      1,
+      1.5920495986938477,
+      3.289577943377253e-9
+    ],
+    "max": [
+      1.0477170944213867,
+      1.6079503297805786,
+      0.25
+    ],
+    "triangles": 6310,
+    "vertices": 4596
+  },
+  {
+    "id": "tren-kenney-locomotive",
+    "name": "Locomotora de vapor (Train Kit)",
+    "category": "Trenes",
+    "license": "CC0 1.0",
+    "author": "Kenney (créditos: Guus Vermeulen, Tony Schaer)",
+    "source": "https://kenney.nl/assets/train-kit",
+    "length": 12,
+    "min": [
+      1,
+      -1.698459506034851,
+      -4.270716297254541e-17
+    ],
+    "max": [
+      13,
+      4.898459434509277,
+      7.6592278480529785
+    ],
+    "triangles": 1666,
+    "vertices": 2864
+  }
+]

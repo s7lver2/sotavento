@@ -1,15 +1,9 @@
 # Estado
 
-**Hito actual:** M7 en progreso (comparador A/B, nota) y M8 (pulido y despliegue).
+**Hito actual:** M6 completado (suelo móvil, desglose por piezas, ruedas). Próximo: M7 (comparador A/B, nota) y M8 (pulido y despliegue).
 **Actualizado:** 17 dic 2026
 
 ## Hecho
-
-### M6 — Suelo móvil, desglose por piezas y ruedas (completado)
-
-- **Suelo móvil**: el visor ahora anima la cinta del túnel con rotación lenta (uniforme `uFloorRotation` en el shader FloorFS, rotación `this.time * 0.5` en el render loop). Indica visualmente el movimiento del suelo.
-- **Desglose por piezas**: `splitParts()` en `parts.ts` separa una malla en componentes conexas (máx. 12 piezas). El visor ya soporta `parts` y `materials` en `setMesh()`. La UI en App.tsx muestra materiales por pieza y permite guardarlos.
-- **Ruedas**: primitivas de disco simples en las esquinas delanteras/traseras del modelo, posicionadas usando la caja de límites. Rotación continua `this.time * 4`. Radio 0.35 m, ancho 0.2 m. Activado cuando `wheelRadius > 0` y no hay reduced motion.
 
 ### M0 — bootstrap (terminado)
 

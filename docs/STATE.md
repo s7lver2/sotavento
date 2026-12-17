@@ -1,6 +1,6 @@
 # Estado
 
-**Hito actual:** M5 terminado (motor CUDA + API local). M2 (visor) y M3 (importación) en curso.
+**Hito actual:** M2 (visor) y M3 (importación) terminados. Siguiente: M4 (modos y educativo).
 **Actualizado:** 17 dic 2026
 
 ## Hecho
@@ -25,19 +25,33 @@
 - `backend/server.py`: API local (Starlette + uvicorn) con trabajos, estado, fuerzas y snapshots; adjuntos comprimidos con gzip; sirve `web/dist` y `/catalog`. `python backend/tests/test_api.py` (19 comprobaciones) y `python tools/check_api.py` (API + motor real) en verde.
 - El error de la esfera a Re 100 está desglosado en `docs/SOLVER-SPEC.md` (sección 10): escalón, bloqueo, distancia a la entrada y un resto de ~2 %.
 
-## En curso
+### M3 — importación y catálogo (terminado)
 
-- **M2 (visor WebGL2)** y **M3 (importación y catálogo)**: un subagente de NVIDIA (Nemotron 3.5 Super) cada uno, a partir del código a medias que dejaron dos agentes interrumpidos.
-- Shell de la aplicación (`web/src/App.tsx`, `styles.css`, `sim.ts`, `catalog.ts`, `api/client.ts`): escrito y sin errores de tipos, pendiente de probar con el visor y la importación.
+- `web/src/import/`: parsers de STL (binario y ASCII), OBJ y GLB (con Draco), colocación en el túnel y voxelización a campo de distancias (BVH, banda estrecha, relleno por inundación y engordado de piezas finas) en un worker. Autotest: `node tools/import_selftest.mjs` (36 comprobaciones).
+- Decodificador Draco vendorizado en `web/src/import/draco/` (Google Draco 1.5.9, Apache-2.0), sin CDN ni dependencia en tiempo de ejecución.
+- Catálogo: 12 modelos con licencia libre en `catalog/raw/` (CC0 o dominio público, con su `SOURCE.md`; tabla en `docs/CATALOGO.md`) y 11 convertidos en `catalog/models/`. El X-57 de la NASA (1,37 M de triángulos) se parsea, pero no se convierte por peso.
+
+### M2 — visor WebGL2 y shell (terminado)
+
+- `web/src/viewer/`: renderizador propio sin librerías: cámara orbital con inercia, malla con color por presión (Cp) o por materiales, humo, plano de corte, sombra de contacto y fundidos. Materiales por pieza con sombreado físico sencillo. Página de prueba: `viewer.html`.
+- `web/src/App.tsx`: shell de la aplicación (modelo, calidad, viento, vista, materiales, simulación y resultados), con estética de laboratorio minimalista. Piezas por componentes conexas (`web/src/parts.ts`).
+- Edición local: `python backend/server.py` sirve `web/dist` en http://127.0.0.1:8787.
+
+## Limitaciones conocidas
+
+- Los materiales se guardan solo en memoria: se recuperan al volver a elegir el modelo, pero no al recargar la página.
+- Las piezas son componentes conexas de la malla: un modelo de una sola malla da una sola pieza (el monoplaza de Mint); el de Kenney da carrocería y cuatro ruedas.
+- La longitud de estela del humo es fija; no depende de la velocidad.
+- El Reynolds efectivo lo limita la rejilla (ver `docs/APRENDIZAJE.md`): los números sirven para comparar, no como valor absoluto.
 
 ## Siguiente paso
 
-- Integrar visor e importación, probar la app de punta a punta (elegir modelo → simular → ver el flujo en vivo) y hacer el commit de M2 + M3.
-- Después: M4 (modos y educativo) y M6 (F1: suelo móvil, ruedas, desglose por piezas).
+- M4 (modos y educativo): pausa, cancelar y reanudar; indicador de convergencia; recorridos guiados; etiqueta de precisión por modo.
+- Después: M6 (F1: suelo móvil, ruedas, desglose por piezas), M7 (comparador A/B, nota) y M8 (pulido y despliegue).
 
 ## Cómo retomar tras una pausa
 
 1. Leer `docs/STATE.md` y `docs/PLAN.md`.
 2. Si falta `workflow/`, ejecutar el instalador (ver `AGENTS.md`).
 3. `python tools/validate_cuda.py` para comprobar que el motor sigue en verde.
-4. `python backend/server.py` para la edición local (sirve `web/dist` en http://127.0.0.1:8787).
+4. `python tools/build.py` (dev en `:5173`) y `python backend/server.py` (API y edición local en `:8787`).

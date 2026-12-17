@@ -1,0 +1,283 @@
+// Humo: partículas arrastradas por el campo de velocidades y pintadas como estelas cortas.
+
+import type { Field } from './field'
+import { Program } from './gl'
+import { clamp, type Mat4, type Vec3 } from './math'
+import { SMOKE_FS, SMOKE_VS } from './shaders'
+import type { SmokeMode, Tunnel } from './types'
+
+/** Partículas del sistema. */
+const COUNT = 8000
+/** Paso de simulación en modo volumen, en segundos. */
+const STEP = 1 / 60
+/** Segundos que tarda el flujo libre en recorrer el túnel: fija la velocidad a la que se ve el humo. */
+const FLOW_THROUGH = 4
+/** Las partículas del modo peine viven 1,5 tiempos de paso del flujo. */
+const RAKE_LIFETIME = 1.5 * FLOW_THROUGH
+/** Pasos que cubre una estela en modo volumen. */
+const TRAIL = 6
+const MAX_NOZZLES = 64
+/** Ancho mínimo en píxeles de una estela, para que no parpadee al alejarse. */
+const MIN_PIXELS = 1.6
+/** Estelas a menos de esta distancia del plano de corte se pintan delante de él. */
+const NEAR_PLANE = 0.02
+/** Flotantes por partícula en la GPU: cola (3), cabeza (3) y edad (1). */
+const STRIDE = 7
+
+/** Plano de corte: eje (0 = x, 1 = y, 2 = z) y posición en metros. */
+export interface Plane {
+  axis: number
+  position: number
+}
+
+interface Batch {
+  vao: WebGLVertexArrayObject
+  buffer: WebGLBuffer
+  data: Float32Array
+  count: number
+}
+
+export class Smoke {
+  /** Posición al final del último paso. */
+  private readonly cur = new Float32Array(COUNT * 3)
+  /** Posición cuando se sembró la siguiente partícula de su tobera. */
+  private readonly tail = new Float32Array(COUNT * 3)
+  /** Velocidad en m/s en el último paso. */
+  private readonly vel = new Float32Array(COUNT * 3)
+  private readonly age = new Float32Array(COUNT)
+  private readonly life = new Float32Array(COUNT)
+  private readonly alive = new Uint8Array(COUNT)
+  /** Última partícula emitida por cada tobera (un anillo por tobera). */
+  private readonly ring = new Int32Array(MAX_NOZZLES)
+  private readonly corner: WebGLBuffer
+  /** [0] = estelas detrás del plano de corte, [1] = delante. */
+  private readonly batches: [Batch, Batch]
+  private readonly program: Program
+  private mode: SmokeMode = 'off'
+  private nozzles = 0
+  private per = 0
+  private step = STEP
+  /** Tiempo simulado que aún no se ha avanzado. */
+  private acc = 0
+  private ticks = 0
+  private fresh = true
+
+  constructor(private readonly gl: WebGL2RenderingContext) {
+    this.program = new Program(gl, SMOKE_VS, SMOKE_FS)
+    this.corner = gl.createBuffer()!
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.corner)
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, -1, 1, -1, 0, 1, 1, 1]), gl.STATIC_DRAW)
+    const make = (): Batch => {
+      const vao = gl.createVertexArray()!
+      const buffer = gl.createBuffer()!
+      const data = new Float32Array(COUNT * STRIDE)
+      gl.bindVertexArray(vao)
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.corner)
+      gl.enableVertexAttribArray(0)
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+      gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW)
+      for (let i = 0; i < 3; i++) {
+        gl.enableVertexAttribArray(1 + i)
+        gl.vertexAttribPointer(1 + i, i < 2 ? 3 : 1, gl.FLOAT, false, STRIDE * 4, i * 12)
+        gl.vertexAttribDivisor(1 + i, 1)
+      }
+      return { vao, buffer, data, count: 0 }
+    }
+    this.batches = [make(), make()]
+    gl.bindVertexArray(null)
+  }
+
+  setMode(mode: SmokeMode, tunnel: Tunnel): void {
+    if (mode === this.mode) return
+    this.mode = mode
+    this.reset(tunnel)
+  }
+
+  /** Vacía el humo para que vuelva a sembrarse. */
+  reset(tunnel: Tunnel): void {
+    this.alive.fill(0)
+    this.acc = 0
+    this.fresh = true
+    // Un peine de toberas cada ~6,5 cm de altura. En modo peine el paso se ajusta para que a cada
+    // tobera le dé para 1,5 tiempos de paso del flujo: las líneas llegan al final y se apagan allí.
+    this.nozzles = clamp(Math.round(tunnel.height / 0.065), 8, MAX_NOZZLES)
+    this.per = Math.floor(COUNT / this.nozzles)
+    this.nozzles = Math.floor(COUNT / this.per)
+    this.step = this.mode === 'rake' ? RAKE_LIFETIME / this.per : STEP
+    this.ring.fill(this.per - 1)
+  }
+
+  /** Partículas vivas. */
+  get aliveCount(): number {
+    let n = 0
+    for (let i = 0; i < COUNT; i++) n += this.alive[i]
+    return n
+  }
+
+  /** Avanza las partículas. `dt` en segundos; sin campo no hay nada que mover. */
+  update(dt: number, field: Field | null, tunnel: Tunnel): void {
+    if (this.mode === 'off' || !field || !(dt > 0)) return
+    // Metros por segundo por unidad de malla: el flujo libre recorre el túnel en FLOW_THROUGH segundos.
+    const k = tunnel.length / (FLOW_THROUGH * Math.max(field.u, 1e-6))
+    this.acc = Math.min(this.acc + dt, 0.1)
+    while (this.acc >= this.step) {
+      this.tick(field, tunnel, k)
+      this.acc -= this.step
+    }
+  }
+
+  private tick(field: Field, tunnel: Tunnel, k: number): void {
+    const { cur, tail, vel, age, life, alive } = this
+    const h = this.step
+    // Cada estela va de donde estaba la partícula al sembrarse la siguiente hasta donde está ahora:
+    // así las de una misma tobera empalman en una línea continua. En modo volumen la cola se
+    // actualiza solo de vez en cuando (escalonada) para que las estelas sean más largas.
+    this.ticks++
+    for (let i = 0; i < COUNT; i++) {
+      if (!alive[i] || (this.mode === 'volume' && (this.ticks + i) % TRAIL !== 0)) continue
+      const o = 3 * i
+      tail[o] = cur[o]
+      tail[o + 1] = cur[o + 1]
+      tail[o + 2] = cur[o + 2]
+    }
+
+    // Al arrancar en modo volumen se les da una edad al azar para que el túnel aparezca ya lleno.
+    const prewarm = this.fresh && this.mode === 'volume'
+    if (this.mode === 'rake') {
+      for (let n = 0; n < this.nozzles; n++) {
+        const slot = n * this.per + (this.ring[n] = (this.ring[n] + 1) % this.per)
+        this.spawn(slot, tunnel.width / 2, (tunnel.height * (n + 0.5)) / this.nozzles, 0, this.per * h)
+      }
+    } else {
+      for (let i = 0; i < COUNT; i++) {
+        if (!alive[i]) this.spawn(i, Math.random() * tunnel.width, Math.random() * tunnel.height, prewarm ? Math.random() * FLOW_THROUGH : 0, RAKE_LIFETIME)
+      }
+    }
+
+    for (let i = 0; i < COUNT; i++) {
+      if (!alive[i]) continue
+      const o = 3 * i
+      field.velocityAt(cur[o], cur[o + 1], cur[o + 2], vel, o)
+      const t = (h + (prewarm ? age[i] : 0)) * k
+      const x = (cur[o] += vel[o] * t)
+      const y = (cur[o + 1] += vel[o + 1] * t)
+      const z = (cur[o + 2] += vel[o + 2] * t)
+      vel[o] *= k
+      vel[o + 1] *= k
+      vel[o + 2] *= k
+      age[i] += h
+      const out = x < 0 || x > tunnel.length || y < 0 || y > tunnel.width || z < 0 || z > tunnel.height
+      if (out || age[i] >= life[i] || field.solidAt(x, y, z)) alive[i] = 0
+    }
+    if (prewarm) tail.set(cur)
+    this.fresh = false
+  }
+
+  /** Siembra una partícula en el plano de entrada. */
+  private spawn(i: number, y: number, z: number, age: number, life: number): void {
+    const o = 3 * i
+    this.cur[o] = this.tail[o] = 0
+    this.cur[o + 1] = this.tail[o + 1] = y
+    this.cur[o + 2] = this.tail[o + 2] = z
+    this.age[i] = age
+    this.life[i] = life
+    this.alive[i] = 1
+  }
+
+  /** Vuelca las estelas a la GPU: primero las que quedan detrás del plano de corte y luego las de delante. */
+  upload(eye: Vec3, plane: Plane | null): void {
+    const [back, front] = this.batches
+    back.count = 0
+    front.count = 0
+    if (this.mode === 'off') return
+    const { cur, tail, vel, alive, acc } = this
+    const side = plane ? Math.sign(eye[plane.axis] - plane.position) || 1 : 0
+    if (this.mode === 'rake') {
+      // En modo peine cada estela arranca en la cabeza de la siguiente partícula de su tobera (la
+      // emitida justo después): la línea queda continua aunque el flujo no sea estacionario.
+      for (let n = 0; n < this.nozzles; n++) {
+        let joined = false
+        let px = 0
+        let py = 0
+        let pz = 0
+        for (let k = 0; k < this.per; k++) {
+          const i = n * this.per + ((this.ring[n] - k + this.per) % this.per)
+          if (!alive[i]) {
+            joined = false
+            continue
+          }
+          const o = 3 * i
+          const hx = cur[o] + vel[o] * acc
+          const hy = cur[o + 1] + vel[o + 1] * acc
+          const hz = cur[o + 2] + vel[o + 2] * acc
+          if (joined) this.push(i, px, py, pz, hx, hy, hz, plane, side)
+          else this.push(i, tail[o] + vel[o] * acc, tail[o + 1] + vel[o + 1] * acc, tail[o + 2] + vel[o + 2] * acc, hx, hy, hz, plane, side)
+          px = hx
+          py = hy
+          pz = hz
+          joined = true
+        }
+      }
+    } else {
+      for (let i = 0; i < COUNT; i++) {
+        if (!alive[i]) continue
+        const o = 3 * i
+        this.push(i, tail[o] + vel[o] * acc, tail[o + 1] + vel[o + 1] * acc, tail[o + 2] + vel[o + 2] * acc, cur[o] + vel[o] * acc, cur[o + 1] + vel[o + 1] * acc, cur[o + 2] + vel[o + 2] * acc, plane, side)
+      }
+    }
+    const gl = this.gl
+    for (const b of this.batches) {
+      if (b.count === 0) continue
+      gl.bindBuffer(gl.ARRAY_BUFFER, b.buffer)
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, b.data, 0, STRIDE * b.count)
+    }
+  }
+
+  /** Añade una estela al grupo de detrás o de delante del plano de corte. */
+  private push(i: number, tx: number, ty: number, tz: number, hx: number, hy: number, hz: number, plane: Plane | null, side: number): void {
+    const behind = plane !== null && ((hx + tx) * 0.5 - plane.position) * side < -NEAR_PLANE
+    const batch = this.batches[behind ? 0 : 1]
+    const d = batch.data
+    let w = STRIDE * batch.count++
+    d[w++] = tx
+    d[w++] = ty
+    d[w++] = tz
+    d[w++] = hx
+    d[w++] = hy
+    d[w++] = hz
+    d[w] = this.age[i] / this.life[i]
+  }
+
+  /** Dibuja uno de los dos grupos de estelas. `alpha` aplica un fundido global (0-1). */
+  draw(front: boolean, viewProj: Mat4, eye: Vec3, viewportHeight: number, fov: number, color: Vec3, alpha = 1): void {
+    const batch = this.batches[front ? 1 : 0]
+    if (batch.count === 0) return
+    const gl = this.gl
+    const p = this.program
+    const rake = this.mode === 'rake'
+    p.use()
+    gl.uniformMatrix4fv(p.loc('uViewProj'), false, viewProj)
+    gl.uniform3fv(p.loc('uEye'), eye)
+    gl.uniform4f(
+      p.loc('uWidth'),
+      rake ? 0.016 : 0.03,
+      MIN_PIXELS,
+      (2 * Math.tan(fov / 2)) / viewportHeight,
+      (rake ? 0.6 : 0.4) * alpha,
+    )
+    gl.uniform3fv(p.loc('uColor'), color)
+    gl.bindVertexArray(batch.vao)
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, batch.count)
+  }
+
+  dispose(): void {
+    const gl = this.gl
+    this.program.dispose()
+    for (const b of this.batches) {
+      gl.deleteVertexArray(b.vao)
+      gl.deleteBuffer(b.buffer)
+    }
+    gl.deleteBuffer(this.corner)
+  }
+}

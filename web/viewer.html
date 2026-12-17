@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sotavento — Visor de prueba</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+        background: #060708;
+        color: #eef3f8;
+        font-family: system-ui, sans-serif;
+      }
+      #canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .hud {
+        position: fixed;
+        top: 12px;
+        left: 12px;
+        right: 12px;
+        display: flex;
+        gap: 16px;
+        flex-wrap: wrap;
+        pointer-events: none;
+        z-index: 10;
+      }
+      .hud > div {
+        background: rgba(6, 7, 8, 0.85);
+        border: 1px solid #1d2024;
+        padding: 8px 12px;
+        border-radius: 6px;
+        font-size: 12px;
+        font-family: ui-monospace, monospace;
+        pointer-events: auto;
+      }
+      .hud label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+      }
+      .hud select,
+      .hud input[type="range"] {
+        background: #0b0d10;
+        border: 1px solid #1d2024;
+        color: #eef3f8;
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-size: 12px;
+      }
+      .legend {
+        position: fixed;
+        bottom: 12px;
+        left: 12px;
+        right: 12px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        background: rgba(6, 7, 8, 0.85);
+        border: 1px solid #1d2024;
+        padding: 8px 12px;
+        border-radius: 6px;
+        font-size: 11px;
+        font-family: ui-monospace, monospace;
+        max-width: 480px;
+      }
+      .legend .ramp {
+        flex: 1;
+        height: 8px;
+        border-radius: 4px;
+        border: 1px solid #1d2024;
+      }
+      .legend .ends {
+        display: flex;
+        justify-content: space-between;
+        min-width: 100px;
+        color: #889;
+      }
+      .stats {
+        position: fixed;
+        top: 12px;
+        right: 12px;
+        background: rgba(6, 7, 8, 0.85);
+        border: 1px solid #1d2024;
+        padding: 8px 12px;
+        border-radius: 6px;
+        font-size: 11px;
+        font-family: ui-monospace, monospace;
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="canvas"></canvas>
+    <div class="hud">
+      <div>
+        <label>Superficie
+          <select id="surface">
+            <option value="pressure">Presión (Cp)</option>
+            <option value="material">Materiales</option>
+          </select>
+        </label>
+      </div>
+      <div>
+        <label>Campo
+          <select id="field">
+            <option value="speed">Velocidad</option>
+            <option value="pressure">Presión</option>
+            <option value="vorticity">Vorticidad</option>
+          </select>
+        </label>
+      </div>
+      <div>
+        <label>Humo
+          <select id="smoke">
+            <option value="rake">Peine</option>
+            <option value="volume">Volumen</option>
+            <option value="off">No</option>
+          </select>
+        </label>
+      </div>
+      <div>
+        <label>Plano
+          <input type="checkbox" id="sliceEnabled" checked />
+        </label>
+      </div>
+      <div>
+        <label>Eje
+          <select id="sliceAxis">
+            <option value="x">X</option>
+            <option value="y" selected>Y</option>
+            <option value="z">Z</option>
+          </select>
+        </label>
+      </div>
+      <div>
+        <label>Posición
+          <input type="range" id="slicePos" min="0" max="1" step="0.01" value="0.5" />
+        </label>
+      </div>
+    </div>
+    <div class="legend" id="legend">
+      <div class="ramp" id="ramp"></div>
+      <div class="ends">
+        <span id="minVal">0</span>
+        <span id="maxVal">1</span>
+      </div>
+    </div>
+    <div class="stats" id="stats">Iniciando…</div>
+    <div id="matInfo" style="position:fixed;bottom:60px;left:12px;right:12px;background:rgba(6,7,8,0.85);border:1px solid #1d2024;padding:8px 12px;border-radius:6px;font-size:11px;font-family:ui-monospace,monospace;display:none;"></div>
+    <script type="module" src="/src/viewerTest.ts"></script>
+  </body>
+</html>

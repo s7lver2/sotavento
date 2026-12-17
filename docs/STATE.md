@@ -1,7 +1,7 @@
 # Estado
 
 **Hito actual:** M1 — solver LBM en WebGPU + validación
-**Actualizado:** 16 dic 2026
+**Actualizado:** 17 dic 2026
 
 ## Hecho
 
@@ -19,18 +19,20 @@
 
 ### M1 — en curso
 
-- Kernel D3Q19 (patrón AA, BGK, colisión en GPU) en `web/src/solver/`.
-- Modo túnel: entrada de equilibrio, salida de gradiente nulo con amortiguación, paredes de deslizamiento libre.
+- Kernel D3Q19 (patrón AA, BGK, colisión en GPU) en `web/src/solver/`, con tres modos: caja periódica, túnel de viento y cavidad con tapa móvil.
 - Sólidos con rebote simple; rebote interpolado experimental (`?wall=interpolated`).
 - Fuerza sobre el sólido por intercambio de momento (reducción por workgroup).
-- Validación: `python tools/validate.py` (build + Chrome headless + CDP). En verde:
+- Inicialización en GPU con un shader propio (`INIT_WGSL`).
+- Validación: `python tools/validate.py [--query "d=24"]` (build + Chrome headless + CDP). Casos en verde:
   - Taylor-Green: ν medida 0,05029 frente a 0,05 (0,58 %).
-  - Esfera Re 100, D=24: Cd 1,174 frente a 1,09 (7,7 %; tolerancia 10 %).
-- Rendimiento medido: ~2.000 MLUPS en el navegador (Chromium, RTX 4070 SUPER).
+  - Cavidad Re 100, 128²: desviación máx de u/U 0,0146 frente a Ghia.
+  - Esfera Re 100, D=24: Cd 1,174 frente a 1,09 (7,7 %). Con D=40: 1,164 (6,8 %).
+- Rendimiento medido: ~2.000 MLUPS en el navegador (RTX 4070 SUPER).
 
 ## Siguiente paso
 
 - M1: modelo de turbulencia (Smagorinsky) y esfera a Re 1000 (Cd ≈ 0,47); cubo a Reynolds alto.
+- Valorar el rebote regularizado (opción D) para bajar el error de escalón.
 - Después, M2: visor WebGL2.
 
 ## Cómo retomar tras una pausa

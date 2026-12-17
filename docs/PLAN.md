@@ -101,8 +101,8 @@ Las dos implementaciones siguen esta misma especificación, que se detalla en `d
 | Caso | Referencia | Tolerancia objetivo |
 |---|---|---|
 | Decaimiento de vórtices de Taylor-Green | Viscosidad teórica | ±2 % |
-| Cavidad con tapa móvil 3D (plano central) | Perfil de velocidades de referencia 3D publicada (Ghia et al. 1982, que es 2D, solo como orientación) | ±5 % |
-| Esfera, Re 100 | Cd ≈ 1,09 | ±10 % con D = 24 (medido 7,7 %) |
+| Cavidad con tapa móvil, Re 100, 128² | Perfil de u de Ghia et al. 1982 en la línea central | Desviación máx de u/U < 0,03 (medida 0,0146) |
+| Esfera, Re 100 | Cd ≈ 1,09 | ±10 % con D = 24 (medido 7,7 %; D = 40: 6,8 %) |
 | Esfera, Re 1000 | Cd ≈ 0,47 | ±15 % |
 | Cubo, Re alto | Cd ≈ 1,05 | ±15 % |
 | Cuerpo de Ahmed, 25° (M6) | Cd ≈ 0,298 | ±15 % |
@@ -111,14 +111,16 @@ Las dos implementaciones siguen esta misma especificación, que se detalla en `d
 
 ## 6. Modos
 
-Túnel de referencia: 10 × 3,2 × 1,6 m. Tiempos **estimados** para una RTX 4070 SUPER; se miden en M1.
+Túnel de referencia: 10 × 3,2 × 1,6 m. Tiempos para una RTX 4070 SUPER, a partir de los ~2.000 MLUPS medidos en el navegador.
 
-| Modo | Vóxel | Celdas | VRAM | Tiempo estimado | Para qué |
+| Modo | Vóxel | Celdas | VRAM | Tiempo | Para qué |
 |---|---|---|---|---|---|
-| Rápido | 4 cm | 0,8 M | 135 MB | 10-20 s | Ver el flujo y comparar formas |
-| Estándar | 2 cm | 6,4 M | 1,1 GB | 2-5 min | Cd y Cl comparables entre ejecuciones |
-| Fino | 1,4 cm | 19 M | 3,2 GB | 10-25 min | Mejor estela; solo GPUs de 8 GB o más |
+| Rápido | 4 cm | 0,8 M | 135 MB | ~5 s | Ver el flujo y comparar formas |
+| Estándar | 2 cm | 6,4 M | 1,1 GB | ~1 min | Cd y Cl comparables entre ejecuciones |
+| Fino | 1,4 cm | 19 M | 3,2 GB | 5-10 min | Mejor estela; solo GPUs de 8 GB o más |
 | Ultra (CUDA) | ~1 cm | 50-55 M | ~8 GB | 45-90 min | Lo más cerca de un túnel que llegaremos |
+
+**Límite real de memoria:** el tope de 2 GB por buffer de WebGPU no es el único. Windows limita la memoria de GPU que se puede comprometer y una asignación de varios GB puede fallar con `E_OUTOFMEMORY` aunque la GPU tenga memoria libre. La app debe sondear la asignación al elegir modo y bajar de resolución si falla.
 
 Además:
 
@@ -255,7 +257,7 @@ Excluidos por licencia: modelos CC BY-NC-ND (sin derivados) y packs de pago.
 |---|---|---|
 | Precisión a baja resolución | Números que no cuadran con la realidad | Validación desde el día 1 y etiqueta honesta en cada modo |
 | Inestabilidad a Reynolds alto | El solver diverge | Smagorinsky + limitador de τ; si falla, colisión regularizada o MRT |
-| Memoria del navegador | El modo fino no cabe en muchas GPUs | Detección de límites y presets; el backend CUDA es el plan B |
+| Memoria del navegador | El modo fino no cabe en muchas GPUs, y Windows puede negar asignaciones de varios GB (`E_OUTOFMEMORY`) aunque haya memoria libre | Detección de límites, sondeo de la asignación con bajada automática de resolución, y el backend CUDA como plan B |
 | Dos solvers que mantener (WGSL y CUDA) | Divergencia entre implementaciones | Una sola especificación, un solo script de validación, validación cruzada |
 | Modelos no cerrados (STL con huecos) | Geometría mal voxelizada | Número de enrollamiento en vez de paridad de rayos |
 | Piezas finas (alerones de 1 cm) | Desaparecen a 4 cm/vóxel | Engordado en el preprocesado; avisar en la interfaz |

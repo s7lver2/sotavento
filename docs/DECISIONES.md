@@ -2,6 +2,17 @@
 
 Una fila por decisión: qué se decidió y por qué. Las nuevas se añaden arriba.
 
+## 17 dic 2026 — M1 (reducción de error)
+
+| Decisión | Por qué |
+|---|---|
+| Cavidad 2D con `y` periódico, no deslizamiento libre | Con una sola capa y deslizamiento libre, las poblaciones transversales del D3Q19 no viajan en el plano y el modelo no equivale a D2Q9 |
+| Shader de inicialización aparte, con las 19 poblaciones desplegadas | Dentro del kernel principal, el bucle que indexaba arrays constantes con retorno temprano escribía el mismo valor en las 19 poblaciones |
+| Código D2Q9 de referencia en Node para validar la cavidad | Permitió aislar dos fallos del modo cavidad (la rama periódica usaba `x` y `z` del nodo actual en vez de la celda origen) que ninguna prueba del propio solver detectaba |
+| Extrapolación `Cd = Cd∞ + c/√t` en la esfera | Implementada (opción B). A D = 24 el Cd ya es plano en la ventana de promedio, así que no cambia el resultado; se mantiene por si aparece a resoluciones mayores |
+| Tolerancia de la esfera a ±10 % con D = 24 | Medido 7,7 %: es error de escalón (≈ 1,9/D). ±5 % exigiría D ≥ 40 |
+| Subir la esfera a D = 40 no compensa en el navegador | 6,8 % frente a 7,7 % con D = 24, a cambio de 3,3 GB de GPU y ~4 min por ejecución. La resolución no arregla el escalón: hace falta mejor tratamiento de pared o el modo ultra en CUDA |
+
 ## 16 dic 2026 — M1
 
 | Decisión | Por qué |

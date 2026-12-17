@@ -5,11 +5,7 @@ const list = (v: number[]) => v.join(', ')
 /** Factor de punto fijo para acumular la fuerza sobre el sólido. */
 export const FORCE_SCALE = 1e4
 
-// Un paso de LBM: pull + colisión BGK.
-// Disposición SoA: f[q] vive en [q·N, (q+1)·N), con N = nx·ny·nz.
-// mode = 0: caja periódica. mode = 1: túnel de viento (flujo en +x).
-// wallMode = 0: rebote simple. wallMode = 1: rebote interpolado con el campo de distancias.
-export const STEP_WGSL = /* wgsl */ `
+const PARAMS_WGSL = /* wgsl */ `
 struct Params {
   nx: u32,
   ny: u32,
@@ -24,6 +20,16 @@ struct Params {
   pad1: u32,
   pad2: u32,
 };
+`
+
+// Un paso de LBM: pull + colisión BGK.
+// Disposición SoA: f[q] vive en [q·N, (q+1)·N), con N = nx·ny·nz.
+// mode = 0: caja periódica.
+// mode = 1: túnel de viento (flujo en +x).
+// mode = 2: cavidad cerrada con tapa móvil en +x (z = nz); paredes fijas en x y en el suelo; y periódico.
+// wallMode = 0: rebote simple. wallMode = 1: rebote interpolado con el campo de distancias.
+export const STEP_WGSL = /* wgsl */ `
+${PARAMS_WGSL}
 
 @group(0) @binding(0) var<uniform> P: Params;
 @group(0) @binding(1) var<storage, read> fIn: array<f32>;
@@ -53,7 +59,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(local_invocation
   let y = i32(gid.y);
   let z = i32(gid.z);
   let n = u32(x + nx * (y + ny * z));
-  let tunnel = P.mode == 1u;
+  let inRange = gid.x < P.nx && gid.y < P.ny && gid.z < P.nz;
 
   var fx = 0.0;
   var fy = 0.0;
@@ -61,7 +67,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(local_invocation
   var rhoWall = -1.0;
 
   // Las celdas sólidas no se procesan: nadie lee sus poblaciones y no deben sumar fuerza.
-  if (gid.x < P.nx && gid.y < P.ny && gid.z < P.nz && mat[n] == 0u) {
+  if (inRange && mat[n] == 0u) {
     // Pull: cada población viene de x - c_i, con el contorno resuelto al pedirla.
     var f: array<f32, 19>;
     var rho = 0.0;
@@ -72,26 +78,53 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(local_invocation
       let sx = x - CX[i];
       let sy = y - CY[i];
       let sz = z - CZ[i];
+      let outY = sy < 0 || sy >= ny;
+      let outZ = sz < 0 || sz >= nz;
       var v: f32;
-      if (!tunnel) {
+      var handled = false;
+      if (P.mode == 0u) {
         let px = (sx + nx) % nx;
         let py = (sy + ny) % ny;
         let pz = (sz + nz) % nz;
         v = fIn[i * N + u32(px + nx * (py + ny * pz))];
-      } else if (sx < 0) {
-        // Entrada: equilibrio del flujo libre.
-        let cu = f32(CX[i]) * P.uIn;
-        v = W[i] * (1.0 + 3.0 * cu + 4.5 * cu * cu - 1.5 * P.uIn * P.uIn);
-      } else if (sx >= nx) {
-        // Salida: gradiente nulo.
-        v = fIn[i * N + n];
-      } else if (sy < 0 || sy >= ny || sz < 0 || sz >= nz) {
-        // Laterales, techo y suelo: deslizamiento libre (reflexión especular).
-        var m = i;
-        if (sy < 0 || sy >= ny) { m = MIRROR_Y[m]; }
-        if (sz < 0 || sz >= nz) { m = MIRROR_Z[m]; }
-        v = fIn[m * N + n];
+        handled = true;
+      } else if (P.mode == 1u) {
+        if (sx < 0) {
+          // Entrada: equilibrio del flujo libre.
+          let cu = f32(CX[i]) * P.uIn;
+          v = W[i] * (1.0 + 3.0 * cu + 4.5 * cu * cu - 1.5 * P.uIn * P.uIn);
+          handled = true;
+        } else if (sx >= nx) {
+          // Salida: gradiente nulo.
+          v = fIn[i * N + n];
+          handled = true;
+        } else if (outY || outZ) {
+          // Laterales, techo y suelo: deslizamiento libre (reflexión especular).
+          var m = i;
+          if (outY) { m = MIRROR_Y[m]; }
+          if (outZ) { m = MIRROR_Z[m]; }
+          v = fIn[m * N + n];
+          handled = true;
+        }
       } else {
+        if (sz >= nz) {
+          // Tapa móvil: rebote con velocidad de pared (con ρ de pared ≈ 1). Las diagonales de las
+          // esquinas superiores también van por aquí: si una se trata como pared fija, la corrección
+          // de la otra no se compensa y aparece una fuente/sumidero de masa en cada esquina.
+          v = fIn[OPP[i] * N + n] + 6.0 * W[i] * f32(CX[i]) * P.uIn;
+          handled = true;
+        } else if (sx < 0 || sx >= nx || sz < 0) {
+          // Paredes fijas.
+          v = fIn[OPP[i] * N + n];
+          handled = true;
+        } else if (outY) {
+          // Laterales periódicos: la cavidad es 2D en el plano x-z. La fuente es (sx, sy, sz) con sy envuelto.
+          let py = (sy + ny) % ny;
+          v = fIn[i * N + u32(sx + nx * (py + ny * sz))];
+          handled = true;
+        }
+      }
+      if (!handled) {
         let s = u32(sx + nx * (sy + ny * sz));
         if (mat[s] != 0u) {
           // Sólido. La fuerza sobre el sólido es -(f_i + f_opp(i)) c_i.
@@ -148,7 +181,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(local_invocation
     // Zona de amortiguación antes de la salida: relaja hacia el flujo libre.
     var sigma = 0.0;
     let s0 = nx - i32(P.spongeCells);
-    if (tunnel && P.spongeCells > 0.0 && x >= s0) {
+    if (P.mode == 1u && P.spongeCells > 0.0 && x >= s0) {
       let t = f32(x - s0) / P.spongeCells;
       sigma = P.spongeSigma * t * t;
     }
@@ -180,6 +213,29 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(local_invocation
     if (gx != 0) { atomicAdd(&force[0], gx); }
     if (gy != 0) { atomicAdd(&force[1], gy); }
     if (gz != 0) { atomicAdd(&force[2], gz); }
+  }
+}
+`
+
+// Inicialización: escribe el equilibrio del flujo libre en fOut.
+// Va en un shader aparte y con las 19 poblaciones desplegadas a mano: dentro del kernel principal,
+// el bucle que indexaba los arrays constantes con un retorno temprano escribía el mismo valor
+// (el de la última población) en las 19.
+export const INIT_WGSL = /* wgsl */ `
+${PARAMS_WGSL}
+@group(0) @binding(0) var<uniform> P: Params;
+@group(0) @binding(1) var<storage, read_write> fOut: array<f32>;
+
+@compute @workgroup_size(4, 4, 4)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
+  if (gid.x < P.nx && gid.y < P.ny && gid.z < P.nz) {
+    let N = P.nx * P.ny * P.nz;
+    let n = gid.x + P.nx * (gid.y + P.ny * gid.z);
+    let u = P.uIn;
+${W.map(
+  (w, i) =>
+    `    fOut[${i}u * N + n] = ${w.toFixed(10)} * (1.0 + ${(3 * CX[i]).toFixed(1)} * u + ${(4.5 * CX[i] * CX[i]).toFixed(1)} * u * u - 1.5 * u * u);`,
+).join('\n')}
   }
 }
 `

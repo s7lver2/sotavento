@@ -4,6 +4,7 @@
 Abre validate.html, espera a que termine y devuelve 0 si todos los casos están en
 verde (ningún FALLO ni Error y al menos una línea que acabe en «→ OK»).
 """
+import argparse
 import shutil
 import socket
 import subprocess
@@ -16,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "web" / "dist"
 CHROME = Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe")
-MAX_WAIT = 180  # segundos que puede tardar la página
+MAX_WAIT = 900  # segundos que puede tardar la página
 
 # WebGPU en headless necesita que la GPU real esté accesible.
 CHROME_FLAGS = [
@@ -67,6 +68,10 @@ def stop(proc: subprocess.Popen | None) -> None:
 
 
 def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--query", default="", help="parámetros para validate.html, p. ej. 'd=32'")
+    args = ap.parse_args()
+
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
@@ -108,11 +113,14 @@ def main() -> int:
         )
         wait_for(f"http://127.0.0.1:{debug_port}/json/version", chrome, "Chrome")
 
+        url = f"http://127.0.0.1:{http_port}/validate.html"
+        if args.query:
+            url += f"?{args.query}"
         run = subprocess.run(
             [
                 "node",
                 str(ROOT / "tools" / "validate.mjs"),
-                f"http://127.0.0.1:{http_port}/validate.html",
+                url,
                 f"http://127.0.0.1:{debug_port}",
             ],
             cwd=ROOT,

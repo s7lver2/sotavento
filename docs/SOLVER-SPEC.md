@@ -72,10 +72,11 @@ Todas se resuelven dentro del pull, al pedir `f_i^in` a la celda origen `x − c
 |---|---|
 | Entrada (x = 0) | Equilibrio con `ρ = 1`, `u = (U, 0, 0)` |
 | Salida (x = nx − 1) | Gradiente cero (copia de la última celda interior) + zona de amortiguación de 10-20 celdas que relaja hacia el equilibrio del flujo libre |
-| Laterales y techo | Deslizamiento libre por reflexión especular |
-| Suelo (z = 0) | Rebote con velocidad de pared `u_w = (U, 0, 0)` |
-| Ruedas | Rebote con `u_w = ω × (p − eje)`, con `p = x − ½ c_i`; ejes en uniformes |
+| Laterales, techo y suelo | Deslizamiento libre por reflexión especular (M6: el suelo pasará a rebote con velocidad de pared) |
+| Ruedas (M6) | Rebote con `u_w = ω × (p − eje)`, con `p = x − ½ c_i`; ejes en uniformes |
 | Sólido estático | Rebote simple (por defecto); interpolado experimental |
+
+**Modo cavidad (`mode = 2`):** paredes fijas en `x` y en el suelo, tapa móvil en `+x` (`z = nz`) con rebote de velocidad de pared, y periódico en `y`. Con `ny = 1` equivale exactamente a D2Q9. No vale usar deslizamiento libre en `y` con una sola capa: las poblaciones transversales no viajarían en el plano y el modelo dejaría de ser D2Q9.
 
 Rebote con pared móvil, con `i` apuntando del muro al fluido:
 
@@ -109,7 +110,7 @@ f_i^in = f_opp(i)(x) + 6 w_i ρ_w (c_i · u_w)
 | Caso | Referencia | Tolerancia |
 |---|---|---|
 | Decaimiento de vórtices de Taylor-Green | Viscosidad teórica | ±2 % |
-| Cavidad con tapa móvil 3D (plano central) | Perfil de velocidades de referencia 3D publicada (Ghia et al. 1982, que es 2D, solo como orientación) | ±5 % |
+| Cavidad con tapa móvil, Re 100, 128² | Perfil de u de Ghia et al. 1982 en la línea central | Desviación máx de u/U < 0,03 |
 | Esfera, Re 100 | Cd ≈ 1,09 | ±10 % con D = 24 (medido 7,7 %) |
 | Esfera, Re 1000 | Cd ≈ 0,47 | ±15 % |
 | Cubo, Re alto | Cd ≈ 1,05 | ±15 % |
@@ -117,18 +118,20 @@ f_i^in = f_opp(i)(x) + 6 w_i ρ_w (c_i · u_w)
 
 `tools/validate.py` ejecuta los casos y compara. Sin tests unitarios.
 
-La tolerancia de la esfera no es la del método: con D = 24 pesan el error de escalón (≈ 1,9/D) y el transitorio viscoso del arranque (≈ a/(2√(πνt))). ±5 % exige D ≥ 40 y más pasos.
+La tolerancia de la esfera no es la del método: el error medido es 7,7 % con D = 24 y 6,8 % con D = 40. Domina el escalón (≈ 1,9/D) y queda un suelo de ~2 % que no es del kernel. Bajar del 5 % exige D ≥ 60, que no cabe en un navegador.
 
 ## 11. Presupuesto
 
-| Modo | Vóxel | Celdas | Memoria (AA) | Tiempo estimado (RTX 4070 SUPER) |
+| Modo | Vóxel | Celdas | Memoria | Tiempo (RTX 4070 SUPER) |
 |---|---|---|---|---|
-| Rápido | 4 cm | 0,8 M | ~135 MB | 10-20 s |
-| Estándar | 2 cm | 6,4 M | ~1,1 GB | 2-5 min |
-| Fino | 1,4 cm | 19 M | ~3,2 GB | 10-25 min |
-| Ultra (CUDA) | ~1 cm | 50-55 M | ~8 GB | 45-90 min |
+| Rápido | 4 cm | 0,8 M | ~130 MB | ~5 s |
+| Estándar | 2 cm | 6,4 M | ~1,0 GB | ~1 min |
+| Fino | 1,4 cm | 19 M | ~3,1 GB | 5-10 min |
+| Ultra (CUDA) | ~1 cm | 50-55 M | ~9 GB | 45-90 min (estimado) |
 
-Túnel de referencia: 10 × 3,2 × 1,6 m. Tiempos a medir en M1.
+Túnel de referencia: 10 × 3,2 × 1,6 m. Memoria: 152 B/celda (poblaciones) + 8 B/celda (material y SDF). Rendimiento medido en el navegador: ~2.000 MLUPS (10,4 ms/paso con 20,7 M de celdas).
+
+**Límite real de memoria:** el tope de 2 GB por buffer de WebGPU no es el único. Windows limita la memoria de GPU que se puede comprometer y una asignación de varios GB puede fallar con `E_OUTOFMEMORY` aunque la GPU tenga memoria libre. La app debe sondear la asignación al elegir modo y bajar de resolución si falla.
 
 ## 12. Decisiones abiertas
 

@@ -1,4 +1,3 @@
-import { Q, feq } from './lattice'
 import { LbmSolver, type WallMode } from './solver'
 
 export interface SphereOptions {
@@ -20,7 +19,10 @@ export interface SphereOptions {
 
 export interface SphereResult {
   ok: boolean
+  /** Cd extrapolado a t → ∞; media simple si el flujo no es estacionario. */
   cd: number
+  /** Media simple de Cd en la ventana de promedio. */
+  cdMean: number
   cdRef: number
   relError: number
   re: number
@@ -35,10 +37,25 @@ export interface SphereResult {
 export const CD_SPHERE: Record<number, number> = { 10: 4.21, 100: 1.09, 1000: 0.47 }
 
 /**
- * Tolerancia por número de Reynolds. No es la del método en sí: con D = 24 y rebote simple
- * pesan el error de escalón (≈ 1,9/D) y el transitorio viscoso del arranque (≈ a/(2√(πνt))).
+ * Tolerancia por número de Reynolds. Con D = 24-40 y rebote simple pesan el error de escalón
+ * (≈ 1,9/D) y el transitorio viscoso del arranque (≈ a/(2√(πνt))).
  */
 export const CD_TOLERANCE: Record<number, number> = { 10: 0.1, 100: 0.1, 1000: 0.15 }
+
+/** Ajuste por mínimos cuadrados de y = a + b·x. */
+function linearFit(x: number[], y: number[]): { a: number; b: number } {
+  const n = x.length
+  const xm = x.reduce((p, c) => p + c, 0) / n
+  const ym = y.reduce((p, c) => p + c, 0) / n
+  let sxy = 0
+  let sxx = 0
+  for (let i = 0; i < n; i++) {
+    sxy += (x[i] - xm) * (y[i] - ym)
+    sxx += (x[i] - xm) * (x[i] - xm)
+  }
+  const b = sxy / sxx
+  return { a: ym - b * xm, b }
+}
 
 /**
  * Esfera en flujo uniforme: mide Cd por intercambio de momento y lo compara con la referencia.
@@ -61,7 +78,6 @@ export async function runSphere(o: SphereOptions): Promise<SphereResult> {
 
   const mat = new Uint32Array(N)
   const sdf = new Float32Array(N)
-  const f = new Float32Array(N * Q)
   for (let z = 0; z < nz; z++) {
     for (let y = 0; y < ny; y++) {
       for (let x = 0; x < nx; x++) {
@@ -70,46 +86,53 @@ export async function runSphere(o: SphereOptions): Promise<SphereResult> {
         const dy = y + 0.5 - cy
         const dz = z + 0.5 - cz
         const dist = Math.sqrt(dx * dx + dy * dy + dz * dz) - r
-        const solid = dist < 0
         sdf[c] = dist
-        if (solid) mat[c] = 1
-        for (let i = 0; i < Q; i++) f[i * N + c] = feq(i, 1, solid ? 0 : u, 0, 0)
+        if (dist < 0) mat[c] = 1
       }
     }
   }
   solver.setMaterial(mat)
   solver.setSdf(sdf)
   solver.setWall(o.wall ?? 'bounce')
-  solver.setState(f)
+  solver.initUniform(u)
 
   const every = 100
   const steps = Math.round((flowThroughs * nx) / u / every) * every
   const warm = warmup * steps
-  let sum = 0
-  let count = 0
+  const ref = 0.5 * u * u * Math.PI * r * r
+  const ts: number[] = []
+  const cds: number[] = []
   let stepMs = 0
   for (let s = 0; s < steps; s += every) {
     const t0 = performance.now()
     solver.advance(every)
     await solver.waitIdle()
     stepMs += performance.now() - t0
-    // Se lee en cada tanda para no desbordar el acumulador; solo se promedia tras el transitorio.
+    // Se lee en cada tanda para no desbordar el acumulador; solo se guarda tras el transitorio.
     // readForces devuelve la suma de la tanda, así que se divide entre sus pasos.
     const [fx] = await solver.readForces()
     if (s + every > warm) {
-      sum += fx / every
-      count++
+      ts.push(s + every / 2)
+      cds.push(fx / every / ref)
     }
   }
 
-  const area = Math.PI * r * r
-  const cd = sum / count / (0.5 * u * u * area)
+  const cdMean = cds.reduce((p, c) => p + c, 0) / cds.length
+  // El arranque deja un transitorio viscoso que decae como 1/√t: se ajusta Cd = Cd∞ + c/√t.
+  // Solo vale si el flujo es estacionario (Re ≤ 100) y si Cd baja con el tiempo (c > 0).
+  let cd = cdMean
+  if (re <= 100) {
+    const fit = linearFit(ts.map((t) => 1 / Math.sqrt(t)), cds)
+    if (fit.b > 0) cd = fit.a
+  }
+
   const cdRef = CD_SPHERE[re] ?? NaN
   const relError = Math.abs(cd - cdRef) / cdRef
   const msPerStep = stepMs / steps
   return {
     ok: relError < (CD_TOLERANCE[re] ?? 0.1),
     cd,
+    cdMean,
     cdRef,
     relError,
     re,

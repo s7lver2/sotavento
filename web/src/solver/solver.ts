@@ -1,5 +1,5 @@
 import { Q } from './lattice'
-import { FORCE_SCALE, STEP_WGSL } from './kernel'
+import { FORCE_SCALE, INIT_WGSL, STEP_WGSL } from './kernel'
 
 export interface Grid {
   nx: number
@@ -7,7 +7,7 @@ export interface Grid {
   nz: number
 }
 
-export type BoundaryMode = 'periodic' | 'tunnel'
+export type BoundaryMode = 'periodic' | 'tunnel' | 'cavity'
 export type WallMode = 'bounce' | 'interpolated'
 
 /**
@@ -37,6 +37,9 @@ export class LbmSolver {
   private readonly pipeline: GPUComputePipeline
   private readonly bindAB: GPUBindGroup
   private readonly bindBA: GPUBindGroup
+  private readonly initPipeline: GPUComputePipeline
+  private readonly initA: GPUBindGroup
+  private readonly initB: GPUBindGroup
 
   private constructor(device: GPUDevice, grid: Grid) {
     this.device = device
@@ -83,6 +86,22 @@ export class LbmSolver {
       })
     this.bindAB = bind(this.bufA, this.bufB)
     this.bindBA = bind(this.bufB, this.bufA)
+
+    const initModule = device.createShaderModule({ code: INIT_WGSL })
+    this.initPipeline = device.createComputePipeline({
+      layout: 'auto',
+      compute: { module: initModule, entryPoint: 'main' },
+    })
+    const initBind = (target: GPUBuffer) =>
+      device.createBindGroup({
+        layout: this.initPipeline.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: this.params } },
+          { binding: 1, resource: { buffer: target } },
+        ],
+      })
+    this.initA = initBind(this.bufA)
+    this.initB = initBind(this.bufB)
     this.writeParams()
   }
 
@@ -140,6 +159,21 @@ export class LbmSolver {
   /** Escribe el estado completo (disposición q·N + celda) en el buffer actual. */
   setState(f: Float32Array): void {
     this.device.queue.writeBuffer(this.even ? this.bufA : this.bufB, 0, f)
+  }
+
+  /** Inicializa todo el dominio en equilibrio con velocidad (u, 0, 0), en la GPU. */
+  initUniform(u: number): void {
+    this.uIn = u
+    this.writeParams()
+    const { nx, ny, nz } = this.grid
+    const enc = this.device.createCommandEncoder()
+    const pass = enc.beginComputePass()
+    pass.setPipeline(this.initPipeline)
+    pass.setBindGroup(0, this.even ? this.initB : this.initA)
+    pass.dispatchWorkgroups(Math.ceil(nx / 4), Math.ceil(ny / 4), Math.ceil(nz / 4))
+    pass.end()
+    this.device.queue.submit([enc.finish()])
+    this.even = !this.even
   }
 
   /** Avanza n pasos. Los despachos de un mismo pase se ejecutan en orden. */
@@ -204,7 +238,7 @@ export class LbmSolver {
     u[0] = this.grid.nx
     u[1] = this.grid.ny
     u[2] = this.grid.nz
-    u[3] = this.mode === 'tunnel' ? 1 : 0
+    u[3] = this.mode === 'tunnel' ? 1 : this.mode === 'cavity' ? 2 : 0
     f[4] = this.tau
     f[5] = this.uIn
     f[6] = this.spongeCells

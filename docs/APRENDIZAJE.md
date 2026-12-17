@@ -21,13 +21,17 @@ En lugar de resolver las ecuaciones de Navier-Stokes, se simula el movimiento de
 ### Qué se ha aprendido validando
 
 - **Taylor-Green** comprueba la viscosidad del método: sale un 0,58 % de error.
-- **Esfera a Re 100** con 24 celdas de diámetro da un Cd un 7,7 % alto. No es un error del kernel: es la resolución. La superficie curva se ve como escalones, y eso añade resistencia. El error baja como `1/D` (con 12 celdas: 15 %; con 24: 7,7 %).
-- **El arranque importa.** Empezar con el aire ya en movimiento deja un transitorio viscoso que decae muy despacio, como `1/√t`. Por eso la fuerza sigue bajando durante miles de pasos.
+- **Cavidad con tapa móvil** (paredes alineadas con la rejilla): el perfil de velocidades sale a 0,015 del de Ghia. Es el caso que demuestra que el rebote en paredes planas y la tapa móvil están bien.
+- **Esfera a Re 100**: el Cd sale un 7,7 % alto con 24 celdas de diámetro y un 6,8 % con 40. No es un error del kernel: es la resolución. La superficie curva se ve como escalones y eso añade resistencia. El error baja como `1/D`, pero despacio: para bajar del 5 % harían falta 60 celdas o más, que no caben en un navegador.
 - **Pared:** el rebote simple es robusto. El rebote interpolado (que usa el campo de distancias para colocar la pared entre vóxeles) solo mejora un 1-2 % a estas resoluciones.
 
 ### Cómo se mide la fuerza
 
 **Intercambio de momento:** cada población que rebota en el sólido le cambia el momento; sumando todos los enlaces se obtiene la fuerza. No hace falta integrar presiones.
+
+### Una lección de método
+
+La cavidad no cuadraba con la referencia y el solver parecía bien: la viscosidad salía perfecta. La causa era que, con una sola capa y paredes de deslizamiento libre, el modelo 3D deja de equivaler al 2D. Lo detectó un código de referencia D2Q9 de 100 líneas, escrito aparte. **Cuando un caso de validación no cuadra, escribe una referencia independiente antes de tocar el solver.**
 
 ### Para el producto
 

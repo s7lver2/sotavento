@@ -9,7 +9,7 @@ if (!pageUrl || !debugBase) {
   process.stderr.write('uso: node validate.mjs <url> <http://127.0.0.1:puerto>\n', () => process.exit(2))
 }
 
-const TIMEOUT_MS = 180_000
+const TIMEOUT_MS = 900_000
 const consoleErrors = []
 
 function die(message) {

@@ -77,6 +77,10 @@ const MATERIALS_BY_MODEL = new Map<string, Map<number, SurfaceMaterial>>()
 
 const es = (n: number, digits: number): string => n.toFixed(digits).replace('.', ',')
 
+/** Longitud en metros, en centímetros o en milímetros, según el tamaño. */
+const fmtLen = (m: number): string =>
+  m >= 1 ? `${es(m, 1)} m` : m >= 0.01 ? `${Math.round(m * 100)} cm` : `${Math.max(1, Math.round(m * 1000))} mm`
+
 function translate(mesh: Mesh, p: Plan): Mesh {
   const { min, max } = bounds(mesh)
   const dx = p.clearance - min[0]
@@ -410,8 +414,11 @@ export default function App() {
       else if (ext === 'glb') mesh = await parseGlb(await file.arrayBuffer())
       else throw new Error('Formato no admitido: usa STL, OBJ o GLB.')
       const d = sizeOf(mesh)
+      // Muchos STL vienen en milímetros: si la pieza mide más de 50 unidades, se asume que son mm.
+      // El largo es editable después en el rail.
       const longest = Math.max(d.l, d.w, d.h)
-      setSource({ name: file.name, mesh, length: Number(longest.toFixed(2)) || 1, up: 1, nose: 2, catalog: false })
+      const meters = longest > 50 ? longest / 1000 : longest
+      setSource({ name: file.name, mesh, length: Number(meters.toFixed(3)) || 1, up: 1, nose: 2, catalog: false })
       setEntryId('')
       setMatByPart(new Map())
     } catch (err) {
@@ -516,7 +523,7 @@ export default function App() {
           )}
           {p && (
             <p className="note">
-              Túnel {p.tunnel.length.toFixed(1)} × {p.tunnel.width.toFixed(1)} × {p.tunnel.height.toFixed(1)} m
+              Túnel {fmtLen(p.tunnel.length)} × {fmtLen(p.tunnel.width)} × {fmtLen(p.tunnel.height)}
             </p>
           )}
         </section>
@@ -532,9 +539,11 @@ export default function App() {
           </div>
           {p && (
             <p className="note">
-              Vóxel {Math.round(p.grid.voxel * 1000)} mm · {es(p.cells / 1e6, 1)} M celdas
+              Vóxel {Math.round(p.grid.voxel * 1000)} mm ·{' '}
+              {p.cells >= 1e6 ? `${es(p.cells / 1e6, 1)} M` : `${Math.round(p.cells / 1000)} k`} celdas
               <br />
-              {es(p.gigabytes, 1)} GB · ≈ {formatDuration(p.seconds)}
+              {p.gigabytes >= 0.1 ? `${es(p.gigabytes, 1)} GB` : `${Math.max(1, Math.round(p.gigabytes * 1024))} MB`} · ≈{' '}
+              {p.seconds < 1 ? '< 1 s' : formatDuration(p.seconds)}
             </p>
           )}
         </section>

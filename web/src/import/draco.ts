@@ -33,9 +33,19 @@ async function loadWrapper(): Promise<any> {
     const require = createRequire(url)
     return require('./draco/draco_decoder_nodejs.js')
   }
-  // Navegador: import dinámico normal.
-  const mod = await import('./draco/draco_decoder_nodejs.js')
-  return mod.default ?? mod
+  // Navegador: el wrapper es un script clásico que define el global DracoDecoderModule (su
+  // exportación CommonJS no existe como módulo ES). Se carga con una etiqueta <script>.
+  const src = new URL('./draco/draco_decoder_nodejs.js', import.meta.url).href
+  await new Promise<void>((resolve, reject) => {
+    const s = document.createElement('script')
+    s.src = src
+    s.onload = () => resolve()
+    s.onerror = () => reject(new Error('Draco: no se pudo cargar el wrapper del decodificador'))
+    document.head.appendChild(s)
+  })
+  const factory = (globalThis as any).DracoDecoderModule
+  if (typeof factory !== 'function') throw new Error('Draco: el wrapper no define DracoDecoderModule')
+  return factory
 }
 
 /** Devuelve el módulo Draco inicializado (una sola vez). */

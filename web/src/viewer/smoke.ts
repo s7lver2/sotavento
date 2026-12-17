@@ -4,10 +4,10 @@ import type { Field } from './field'
 import { Program } from './gl'
 import { clamp, type Mat4, type Vec3 } from './math'
 import { SMOKE_FS, SMOKE_VS } from './shaders'
-import type { SmokeMode, Tunnel } from './types'
+import type { RakeConfig, SmokeMode, Tunnel } from './types'
 
 /** Partículas del sistema. */
-const COUNT = 8000
+const COUNT = 24000
 /** Paso de simulación en modo volumen, en segundos. */
 const STEP = 1 / 60
 /** Segundos que tarda el flujo libre en recorrer el túnel: fija la velocidad a la que se ve el humo. */
@@ -16,7 +16,7 @@ const FLOW_THROUGH = 4
 const RAKE_LIFETIME = 1.5 * FLOW_THROUGH
 /** Pasos que cubre una estela en modo volumen. */
 const TRAIL = 6
-const MAX_NOZZLES = 64
+const MAX_NOZZLES = 256
 /** Ancho mínimo en píxeles de una estela, para que no parpadee al alejarse. */
 const MIN_PIXELS = 1.6
 /** Estelas a menos de esta distancia del plano de corte se pintan delante de él. */
@@ -49,6 +49,12 @@ export class Smoke {
   private readonly alive = new Uint8Array(COUNT)
   /** Última partícula emitida por cada tobera (un anillo por tobera). */
   private readonly ring = new Int32Array(MAX_NOZZLES)
+  /** Configuración de los peines de toberas. */
+  private rakes: RakeConfig = { columns: 1, offset: 0.5, height: 1 }
+  private tunnel: Tunnel = { length: 1, width: 1, height: 1 }
+  /** Posición de cada tobera; las de una misma columna van seguidas. */
+  private readonly nozzleY = new Float32Array(MAX_NOZZLES)
+  private readonly nozzleZ = new Float32Array(MAX_NOZZLES)
   private readonly corner: WebGLBuffer
   /** [0] = estelas detrás del plano de corte, [1] = delante. */
   private readonly batches: [Batch, Batch]
@@ -70,7 +76,7 @@ export class Smoke {
     const make = (): Batch => {
       const vao = gl.createVertexArray()!
       const buffer = gl.createBuffer()!
-      const data = new Float32Array(COUNT * STRIDE)
+      const data = new Float32Array((COUNT + MAX_NOZZLES) * STRIDE)
       gl.bindVertexArray(vao)
       gl.bindBuffer(gl.ARRAY_BUFFER, this.corner)
       gl.enableVertexAttribArray(0)
@@ -94,18 +100,41 @@ export class Smoke {
     this.reset(tunnel)
   }
 
+  /** Configura los peines de toberas (columnas, posición lateral y altura) y vuelve a sembrar. */
+  setRakes(cfg: RakeConfig, tunnel: Tunnel): void {
+    this.rakes = {
+      columns: clamp(Math.round(cfg.columns), 1, 9),
+      offset: clamp(cfg.offset, 0, 1),
+      height: clamp(cfg.height, 0.1, 1),
+    }
+    this.reset(tunnel)
+  }
+
   /** Vacía el humo para que vuelva a sembrarse. */
   reset(tunnel: Tunnel): void {
+    this.tunnel = tunnel
     this.alive.fill(0)
     this.acc = 0
     this.fresh = true
-    // Un peine de toberas cada ~6,5 cm de altura. En modo peine el paso se ajusta para que a cada
-    // tobera le dé para 1,5 tiempos de paso del flujo: las líneas llegan al final y se apagan allí.
-    this.nozzles = clamp(Math.round(tunnel.height / 0.065), 8, MAX_NOZZLES)
+    // Peines: `columns` columnas verticales separadas W/6, cada una con una tobera cada ~6,5 cm de
+    // altura. En modo peine el paso se ajusta para que a cada tobera le dé para 1,5 tiempos de paso
+    // del flujo: las líneas llegan al final y se apagan allí.
+    const { columns, offset, height } = this.rakes
+    const rows = Math.min(clamp(Math.round(tunnel.height / 0.065), 8, 64), Math.floor(MAX_NOZZLES / columns))
+    this.nozzles = columns * rows
     this.per = Math.floor(COUNT / this.nozzles)
-    this.nozzles = Math.floor(COUNT / this.per)
     this.step = this.mode === 'rake' ? RAKE_LIFETIME / this.per : STEP
     this.ring.fill(this.per - 1)
+    const gap = tunnel.width / 6
+    const y0 = offset * tunnel.width - (gap * (columns - 1)) / 2
+    for (let c = 0; c < columns; c++) {
+      const y = clamp(y0 + gap * c, 0.02 * tunnel.width, 0.98 * tunnel.width)
+      for (let r = 0; r < rows; r++) {
+        const n = c * rows + r
+        this.nozzleY[n] = y
+        this.nozzleZ[n] = tunnel.height * (0.05 + ((height - 0.05) * (r + 0.5)) / rows)
+      }
+    }
   }
 
   /** Partículas vivas. */
@@ -147,7 +176,7 @@ export class Smoke {
     if (this.mode === 'rake') {
       for (let n = 0; n < this.nozzles; n++) {
         const slot = n * this.per + (this.ring[n] = (this.ring[n] + 1) % this.per)
-        this.spawn(slot, tunnel.width / 2, (tunnel.height * (n + 0.5)) / this.nozzles, 0, this.per * h)
+        this.spawn(slot, this.nozzleY[n], this.nozzleZ[n], 0, this.per * h)
       }
     } else {
       for (let i = 0; i < COUNT; i++) {
@@ -224,6 +253,22 @@ export class Smoke {
         if (!alive[i]) continue
         const o = 3 * i
         this.push(i, tail[o] + vel[o] * acc, tail[o + 1] + vel[o + 1] * acc, tail[o + 2] + vel[o + 2] * acc, cur[o] + vel[o] * acc, cur[o + 1] + vel[o + 1] * acc, cur[o + 2] + vel[o + 2] * acc, plane, side)
+      }
+    }
+    if (this.mode === 'rake') {
+      // Una marca corta en cada tobera: el peine se ve aunque el humo aún no haya llegado.
+      const d = 0.006 * this.tunnel.length
+      const front = this.batches[1]
+      const data = front.data
+      for (let n = 0; n < this.nozzles; n++) {
+        let w = STRIDE * front.count++
+        data[w++] = -d
+        data[w++] = this.nozzleY[n]
+        data[w++] = this.nozzleZ[n]
+        data[w++] = d
+        data[w++] = this.nozzleY[n]
+        data[w++] = this.nozzleZ[n]
+        data[w] = 0.1
       }
     }
     const gl = this.gl

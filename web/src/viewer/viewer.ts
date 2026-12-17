@@ -15,9 +15,10 @@ import { Program } from './gl'
 import { clamp, niceStep, type Mat4, type Vec3 } from './math'
 import { EDGE_FS, EDGE_VS, FLOOR_FS, FLOOR_VS, MESH_FS, MESH_VS, MESH_MATERIAL_FS, MESH_MATERIAL_VS, SLICE_FS, SLICE_VS } from './shaders'
 import { Smoke } from './smoke'
-import type { Axis, FieldKind, SmokeMode, Tunnel } from './types'
+import { TunnelScene } from './tunnel'
+import type { Axis, FieldKind, RakeConfig, SmokeMode, Tunnel } from './types'
 
-export type { FieldKind, SmokeMode } from './types'
+export type { FieldKind, SmokeMode, RakeConfig } from './types'
 export type { SurfaceMaterial } from './materials'
 export { MATERIAL_PRESETS, materialOf, NEUTRAL_MATERIAL } from './materials'
 
@@ -71,6 +72,10 @@ interface MeshBuffers {
   parts: Uint16Array | null
   /** Materiales por id de pieza. */
   materials: SurfaceMaterial[] | null
+  /** Sombra de contacto en el suelo: centro x, centro y, radio y opacidad. Se calcula una vez. */
+  shadow: [number, number, number, number]
+  /** ¿Algún material tiene opacidad < 1? Se calcula una vez. */
+  anyTransparent: boolean
 }
 
 interface Shape {
@@ -125,10 +130,33 @@ function vertexNormals(positions: Float32Array, indices: Uint32Array): Float32Ar
   return normals
 }
 
+/** Sombra de contacto: centro y radio del modelo en el suelo. */
+function contactShadow(verts: Float32Array): [number, number, number, number] {
+  const n = verts.length / 3
+  if (n === 0) return [0, 0, 0, 0]
+  let sx = 0
+  let sy = 0
+  let maxD = 0
+  for (let o = 0; o < verts.length; o += 3) {
+    sx += verts[o]
+    sy += verts[o + 1]
+  }
+  const cx = sx / n
+  const cy = sy / n
+  for (let o = 0; o < verts.length; o += 3) {
+    const d = Math.hypot(verts[o] - cx, verts[o + 1] - cy)
+    if (d > maxD) maxD = d
+  }
+  return [cx, cy, Math.max(maxD * 1.1, 0.5), 0.55]
+}
+
 export class Viewer {
   private readonly gl: WebGL2RenderingContext
   private readonly camera: OrbitCamera
   private readonly smoke: Smoke
+  private readonly tunnelScene: TunnelScene
+  /** Segundos transcurridos: mueve el ventilador y la cinta del túnel. */
+  private time = 0
   private readonly programs: { mesh: Program; meshMat: Program; floor: Program; edge: Program; slice: Program }
   private readonly fieldTex: WebGLTexture
   private readonly maskTex: WebGLTexture
@@ -190,6 +218,7 @@ export class Viewer {
     this.edges = makeShape(gl, 3)
     this.plane = makeShape(gl, 3)
     this.smoke = new Smoke(gl)
+    this.tunnelScene = new TunnelScene(gl)
     this.setTunnel(this.tunnel)
     this.reducedMotion = matchMediaReduced()
     this.camera.setReducedMotion(this.reducedMotion)
@@ -199,15 +228,19 @@ export class Viewer {
   setTunnel(tunnel: Tunnel): void {
     const gl = this.gl
     this.tunnel = { ...tunnel }
+    // Un poco más lejos que el encuadre justo: así se ven la tobera y el ventilador, y el modelo
+    // sigue siendo lo que ocupa la pantalla.
     this.camera.frame(tunnel)
+    this.camera.scaleDistance(1.2)
     const { length: L, width: W, height: H } = this.tunnel
 
-    // El suelo sobresale un poco del túnel y la rejilla se desvanece hacia el borde.
+    // El suelo llega hasta debajo de la tobera y del difusor, y la rejilla se desvanece hacia el borde.
     const m = 0.12 * Math.max(L, W)
-    this.floorRect = [-m, -m, L + m, W + m]
+    const [x0, y0, x1, y1] = [-0.55 * L - m, -0.6 * W - m, 1.5 * L + m, 1.6 * W + m]
+    this.floorRect = [x0, y0, x1, y1]
     this.floorGrid = [niceStep(L / 16), m]
     gl.bindBuffer(gl.ARRAY_BUFFER, this.floor.buffer)
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-m, -m, 0, L + m, -m, 0, -m, W + m, 0, L + m, W + m, 0]), gl.STATIC_DRAW)
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([x0, y0, 0, x1, y0, 0, x0, y1, 0, x1, y1, 0]), gl.STATIC_DRAW)
 
     const corners = [0, 0, 0, L, 0, 0, L, W, 0, 0, W, 0, 0, 0, H, L, 0, H, L, W, H, 0, W, H]
     const pairs = [0, 1, 1, 2, 2, 3, 3, 0, 4, 5, 5, 6, 6, 7, 7, 4, 0, 4, 1, 5, 2, 6, 3, 7]
@@ -216,6 +249,7 @@ export class Viewer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.edges.buffer)
     gl.bufferData(gl.ARRAY_BUFFER, edges, gl.STATIC_DRAW)
 
+    this.tunnelScene.build(this.tunnel)
     this.buildPlane()
     this.smoke.reset(tunnel)
   }
@@ -322,7 +356,10 @@ export class Viewer {
       count: indices.length,
       parts: parts ?? null,
       materials: materials ?? null,
+      shadow: contactShadow(positions),
+      anyTransparent: false,
     }
+    this.mesh.anyTransparent = this.someTransparent(this.mesh)
     this.meshAlphaTarget = 1
     this.meshAlpha = 1
     this.targetCols = null
@@ -428,7 +465,8 @@ export class Viewer {
     this.buildPlane()
   }
 
-  setSmoke(mode: SmokeMode): void {
+  setSmoke(mode: SmokeMode, rakes?: RakeConfig): void {
+    if (rakes) this.smoke.setRakes(rakes, this.tunnel)
     this.smoke.setMode(mode, this.tunnel)
     this.smokeAlphaTarget = mode === 'off' ? 0 : 1
   }
@@ -507,24 +545,8 @@ export class Viewer {
       this.smokeAlpha += (this.smokeAlphaTarget - this.smokeAlpha) * t
     }
 
-    // Sombra de contacto: centro y radio del modelo en el suelo.
-    let shadow: [number, number, number, number] = [0, 0, 0, 0]
-    if (this.mesh) {
-      const { verts } = this.mesh
-      let sx = 0, sy = 0, maxD = 0
-      for (let o = 0; o < verts.length; o += 3) {
-        sx += verts[o]
-        sy += verts[o + 1]
-      }
-      const n = verts.length / 3
-      const cx = sx / n
-      const cy = sy / n
-      for (let o = 0; o < verts.length; o += 3) {
-        const d = Math.hypot(verts[o] - cx, verts[o + 1] - cy)
-        if (d > maxD) maxD = d
-      }
-      shadow = [cx, cy, Math.max(maxD * 1.1, 0.5), 0.55]
-    }
+    // Sombra de contacto: centro y radio del modelo en el suelo (calculada al cargar la malla).
+    const shadow: [number, number, number, number] = this.mesh ? this.mesh.shadow : [0, 0, 0, 0]
 
     // Opaco: el modelo, con prueba y escritura de profundidad.
     gl.enable(gl.DEPTH_TEST)
@@ -536,7 +558,7 @@ export class Viewer {
         // Sombreado físico con materiales.
         gl.enable(gl.BLEND)
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-        const anyTransp = mesh.matParams ? this.someTransparent(mesh) : false
+        const anyTransp = mesh.anyTransparent
         gl.depthMask(anyTransp ? false : true)
         const p = this.programs.meshMat
         p.use()
@@ -582,6 +604,8 @@ export class Viewer {
       gl.bindVertexArray(this.edges.vao)
       gl.drawArrays(gl.LINES, 0, 24)
     }
+    this.time += dt
+    this.tunnelScene.draw(viewProj, eye, LIGHT, this.time, 4, this.reducedMotion)
 
     this.smoke.update(dt, this.field, this.tunnel)
     const drawSmoke = (front: boolean, alpha = 1) => this.smoke.draw(front, viewProj, eye, height, this.camera.fov, SMOKE, alpha)
@@ -610,6 +634,7 @@ export class Viewer {
     const gl = this.gl
     this.camera.dispose()
     this.smoke.dispose()
+    this.tunnelScene.dispose()
     for (const p of Object.values(this.programs)) p.dispose()
     for (const s of [this.floor, this.edges, this.plane]) {
       gl.deleteVertexArray(s.vao)

@@ -103,6 +103,14 @@ export class OrbitCamera {
       d = Math.max(d, depth + across / tw, depth + up / th)
     }
     this.distance = d * 1.06
+    // La inercia tira de la distancia hacia su objetivo: si no se actualiza, el encuadre se pierde.
+    this.targetDistance = this.distance
+  }
+
+  /** Aleja la cámara (factor > 1) o la acerca, sin cambiar la orientación ni el punto al que mira. */
+  scaleDistance(factor: number): void {
+    this.distance = clamp(this.distance * factor, 0.05 * this.radius, 6 * this.radius)
+    this.targetDistance = this.distance
   }
 
   /** Matriz de vista·proyección y posición de la cámara. */

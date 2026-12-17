@@ -192,7 +192,9 @@ viewer.setMesh(makeSphereMesh(R), parts, materials)
 const snapshot = makeSnapshot()
 viewer.setField(snapshot, { grid, material, u: 1.0 })
 viewer.setSlice('speed', 'y', 0.5, true)
-viewer.setSmoke('rake')
+const query = new URLSearchParams(location.search)
+const rakes = { columns: Number(query.get('columns') ?? 1), offset: Number(query.get('offset') ?? 0.5), height: Number(query.get('height') ?? 1) }
+viewer.setSmoke('rake', rakes)
 
 // Rangos fijos para la prueba
 viewer.setRange('speed', 0, 1.2)
@@ -225,7 +227,7 @@ surfaceSel.addEventListener('change', () => {
 })
 
 smokeSel.addEventListener('change', () => {
-  viewer.setSmoke(smokeSel.value as SmokeMode)
+  viewer.setSmoke(smokeSel.value as SmokeMode, rakes)
 })
 
 sliceEnabled.addEventListener('change', () => {

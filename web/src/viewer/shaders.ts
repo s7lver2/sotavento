@@ -65,8 +65,9 @@ void main() {
     shadow = uShadow.w * (1.0 - smoothstep(0.0, uShadow.z, dist));
   }
   float combinedAlpha = max(a, shadow);
-  vec3 shadedColor = uColor * (1.0 - shadow * 0.85);
-  outColor = vec4(shadedColor, combinedAlpha);
+  // Premultiplicado (la mezcla es ONE, ONE_MINUS_SRC_ALPHA): fuera de las líneas no se añade color.
+  // La sombra oscurece el suelo y apaga las líneas bajo el modelo.
+  outColor = vec4(uColor * a * (1.0 - shadow * 0.85), combinedAlpha);
 }
 `
 

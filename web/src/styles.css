@@ -449,6 +449,16 @@ option {
   color: var(--text-dim);
 }
 
+/* Deslizadores dentro de una fila (columnas de humo): no ocupan todo el ancho. */
+.row input[type='range'] {
+  width: 9rem;
+}
+
+.row .seg.columns {
+  width: 9rem;
+  margin-top: 0;
+}
+
 .toggle {
   width: 16px;
   height: 16px;

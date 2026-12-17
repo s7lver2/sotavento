@@ -1,6 +1,6 @@
 # Estado
 
-**Hito actual:** M6 completado (suelo móvil, desglose por piezas, ruedas). Próximo: M7 (comparador A/B, nota) y M8 (pulido y despliegue).
+**Hito actual:** M8 en progreso (pulido y despliegue final).
 **Actualizado:** 17 dic 2026
 
 ## Hecho

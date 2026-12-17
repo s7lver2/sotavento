@@ -726,7 +726,6 @@ export default function App() {
               half (mitad VRAM, ~4-5% Cd más alto)
             </label>
           </div>
-          {symNote && <p className="help">{symNote}</p>}
           {p && (
             <p className="note">
               Vóxel {Math.round(p.grid.voxel * 1000)} mm ·{' '}

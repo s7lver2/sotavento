@@ -26,9 +26,10 @@ import {
   type Quality,
   type Wind,
 } from './sim'
+import { isSymmetric, mirrorMaterial, mirrorSnapshot, plan as symPlan, shiftY } from './symmetry'
 import { cssGradient } from './viewer/colormaps'
 import { MATERIAL_PRESETS, type SurfaceMaterial, materialOf } from './viewer/materials'
-import { Viewer, type FieldKind, type SmokeMode } from './viewer/viewer'
+import { Viewer, type FieldKind, type RakeConfig, type SmokeMode } from './viewer/viewer'
 
 type Phase = 'idle' | 'voxelizing' | 'running' | 'done' | 'error'
 type Axis = 0 | 1 | 2
@@ -48,6 +49,7 @@ interface Job {
   material: Uint8Array
   area: number
   every: number
+  sym: boolean
 }
 
 const AXES = ['x', 'y', 'z'] as const
@@ -278,10 +280,16 @@ export default function App() {
   const [job, setJob] = useState<Job | null>(null)
   const [error, setError] = useState('')
   const [gpu, setGpu] = useState('')
+  const [vramFree, setVramFree] = useState<number | null>(null)
+  const [vramTotal, setVramTotal] = useState<number | null>(null)
+  const [symmetry, setSymmetry] = useState(true)
+  const [symmetric, setSymmetric] = useState<boolean | null>(null)
+  const [storage, setStorage] = useState<0 | 1>(0)
   const [field, setField] = useState<FieldKind>('speed')
   const [slice, setSlice] = useState<number | null>(0.5)
   const [sliceAxis, setSliceAxis] = useState<0 | 1 | 2>(1)
   const [smoke, setSmoke] = useState<SmokeMode>('rake')
+  const [rakes, setRakes] = useState<RakeConfig>({ columns: 1, offset: 0.5, height: 1 })
   const [surfaceMode, setSurfaceMode] = useState<'pressure' | 'material'>('pressure')
   /** Materiales por id de pieza del modelo actual, guardados en memoria y recuperados al volver a elegirlo. */
   const [matByPart, setMatByPart] = useState<Map<number, SurfaceMaterial>>(new Map())
@@ -292,7 +300,13 @@ export default function App() {
   }
 
   useEffect(() => {
-    api.health().then((h) => setGpu(h.gpu)).catch(() => setGpu(''))
+    api.health().then((h) => {
+      setGpu(h.gpu)
+      if (h.vramFree !== undefined && h.vramTotal !== undefined) {
+        setVramFree(h.vramFree)
+        setVramTotal(h.vramTotal)
+      }
+    }).catch(() => setGpu(''))
     loadCatalog().then(setCatalog).catch(() => setCatalog([]))
   }, [])
 
@@ -323,10 +337,18 @@ export default function App() {
     const far = { length: 100 * source.length, width: 100 * source.length, height: 100 * source.length }
     const oriented = source.catalog ? source.mesh : place(source.mesh, { ...base, tunnel: far, inletClearance: 0 })
     const size = sizeOf(oriented)
-    const p = plan(size, quality)
+    const p = symPlan(size, quality, symmetry)
     const placed = source.catalog ? translate(oriented, p) : place(source.mesh, { ...base, tunnel: p.tunnel, inletClearance: p.clearance })
     return { placed, size, plan: p }
-  }, [source, quality])
+  }, [source, quality, symmetry])
+
+  useEffect(() => {
+    if (!setup || !symmetry) { setSymmetric(null); setSymNote(''); return }
+    const sym = isSymmetric(setup.placed, setup.plan.grid)
+    setSymmetric(sym)
+    setSymNote(sym ? 'el modelo es simétrico' : 'este modelo no lo es: se simula entero')
+    if (!sym) setSymmetry(false)
+  }, [setup, symmetry])
 
   /** Piezas conexas del modelo, memoizadas. */
   const parts = useMemo(() => (source ? splitParts(source.mesh) : { ids: new Uint16Array(0), count: 0 }), [source])
@@ -350,14 +372,24 @@ export default function App() {
   }, [field, slice, sliceAxis])
 
   useEffect(() => {
-    viewer.current?.setSmoke(smoke)
-  }, [smoke])
+    viewer.current?.setSmoke(smoke, rakes)
+  }, [smoke, rakes])
 
   useEffect(() => {
     if (phase !== 'running' || !job) return
     let alive = true
     let snapping = false
-    const apply = (snap: Snapshot) => viewer.current?.setField(snap, { grid: job.grid, material: job.material, u: U_LATTICE })
+    const apply = (snap: Snapshot) => {
+      let s = snap
+      let mat = job.material
+      let grid = setup!.plan.grid
+      if (job.sym) {
+        s = mirrorSnapshot(snap)
+        mat = mirrorMaterial(job.material, setup!.plan.grid)
+        grid = setup!.plan.grid
+      }
+      viewer.current?.setField(s, { grid, material: mat, u: U_LATTICE })
+    }
     const tick = async () => {
       try {
         const st = await api.status(job.id)
@@ -466,9 +498,14 @@ export default function App() {
     setPhase('voxelizing')
     try {
       const p = setup.plan
-      const voxels = await voxelizeInWorker(setup.placed, p.grid, setProgress)
+      const sym = Boolean(p.halfGrid)
+      const grid = p.halfGrid ?? p.grid
+      let mesh = setup.placed
+      if (sym) mesh = shiftY(mesh, -p.tunnel.width / 2)
+      const voxels = await voxelizeInWorker(mesh, grid, setProgress)
+      const frontal = voxels.frontalArea / (grid.voxel * grid.voxel)
       const { text, files } = buildCase({
-        grid: p.grid,
+        grid,
         material: voxels.material,
         sdf: voxels.sdf,
         u: U_LATTICE,
@@ -479,14 +516,26 @@ export default function App() {
         steps: p.steps,
         every: p.every,
         downsample: p.downsample,
+        storage,
       })
       const id = await api.createJob(text, files)
-      setJob({ id, grid: p.grid, material: voxels.material, area: voxels.frontalArea / (p.grid.voxel * p.grid.voxel), every: p.every })
+      setJob({ id, grid, material: voxels.material, area: sym ? frontal * 2 : frontal, every: p.every, sym })
       setPhase('running')
     } catch (e) {
       setPhase('error')
-      setError(e instanceof Error ? e.message : String(e))
+      setError(memHint(e instanceof Error ? e.message : String(e)))
     }
+  }
+
+  /** Pista cuando el motor falla por memoria de GPU. */
+  function memHint(msg: string): string {
+    const m = msg.toLowerCase()
+    const isMem = /mem|vram|cuda|out of memory|no cabe|insuficiente|falló/.test(m)
+    if (!isMem) return msg
+    const order: Quality[] = ['rapido', 'estandar', 'fino', 'ultra']
+    const i = order.indexOf(quality)
+    const bajo = i > 0 ? QUALITY[order[i - 1]].label : QUALITY.rapido.label
+    return `${msg}\n\nPrueba el modo "${bajo}" o activa la simetría del modelo para reducir a la mitad el tiempo y la memoria de GPU.`
   }
 
   const result = job && rows.length ? coefficients(rows, U_LATTICE, job.area) : null
@@ -533,6 +582,7 @@ export default function App() {
         <span className="meta">
           <i className={phase === 'running' ? 'dot on' : 'dot'} aria-hidden="true" />
           {gpu || 'motor local no disponible'}
+          {vramFree !== null && vramTotal !== null ? ` · ${es(vramFree / 2 ** 30, 1)} GB libre de ${es(vramTotal / 2 ** 30, 1)} GB` : ''}
         </span>
       </header>
 
@@ -611,12 +661,55 @@ export default function App() {
 
         <Collapsible title="Calidad">
           <div className="seg">
-            {(Object.keys(QUALITY) as Quality[]).map((q) => (
-              <button key={q} aria-pressed={quality === q} onClick={() => setQuality(q)}>
-                {QUALITY[q].label}
-              </button>
-            ))}
+            {(Object.keys(QUALITY) as Quality[]).map((q) => {
+              const cabe = setup?.size ? plan(setup.size, q, symmetry).gigabytes * 2 ** 30 <= (vramFree ?? Infinity) : true
+              const sobre = !cabe && setup?.size ? `No cabe en la memoria libre de GPU (${es(plan(setup.size, q, symmetry).gigabytes, 1)} GB)` : undefined
+              return (
+                <button
+                  key={q}
+                  aria-pressed={quality === q}
+                  disabled={!cabe}
+                  onClick={() => setQuality(q)}
+                  title={sobre}
+                >
+                  {QUALITY[q].label}
+                </button>
+              )
+            })}
           </div>
+          <div className="row">
+            <input
+              type="checkbox"
+              checked={symmetry && symmetric !== false}
+              onChange={() => setSymmetry(!symmetry)}
+              disabled={symmetric === false}
+            />
+            <label>
+              Simetría del modelo (la mitad de tiempo y memoria)
+              {symmetric === false ? ' · no disponible para este modelo' : ''}
+            </label>
+          </div>
+          <div className="row">
+            <label>
+              <input
+                type="radio"
+                value={0}
+                checked={storage === 0}
+                onChange={() => setStorage(0)}
+              /> {' '}
+              float32 (VRAM completa, Cd error ≤ 8.7 %)
+            </label>
+            <label>
+              <input
+                type="radio"
+                value={1}
+                checked={storage === 1}
+                onChange={() => setStorage(1)}
+              /> {' '}
+              half (mitad VRAM, ~4-5% Cd más alto)
+            </label>
+          </div>
+          {symNote && <p className="help">{symNote}</p>}
           {p && (
             <p className="note">
               Vóxel {Math.round(p.grid.voxel * 1000)} mm ·{' '}
@@ -624,6 +717,9 @@ export default function App() {
               <br />
               {p.gigabytes >= 0.1 ? `${es(p.gigabytes, 1)} GB` : `${Math.max(1, Math.round(p.gigabytes * 1024))} MB`} · ≈{' '}
               {p.seconds < 1 ? '< 1 s' : formatDuration(p.seconds)}
+              {vramFree !== null && p.gigabytes * 2 ** 30 > vramFree
+                ? ` · no cabe en la memoria libre (${es(vramFree / 2 ** 30, 1)} GB)`
+                : ''}
             </p>
           )}
         </Collapsible>
@@ -656,6 +752,49 @@ export default function App() {
               </button>
             ))}
           </div>
+          {smoke === 'rake' && (
+            <>
+              <div className="row">
+                <span>Columnas de humo</span>
+                <div className="seg columns">
+                  {[1, 3, 5, 7].map((n) => (
+                    <button
+                      key={n}
+                      aria-pressed={rakes.columns === n}
+                      aria-label={`${n} ${n === 1 ? 'columna' : 'columnas'} de humo`}
+                      onClick={() => setRakes({ ...rakes, columns: n })}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="row">
+                <span>Posición lateral</span>
+                <input
+                  type="range"
+                  min={0.1}
+                  max={0.9}
+                  step={0.01}
+                  value={rakes.offset}
+                  onChange={(e) => setRakes({ ...rakes, offset: Number(e.target.value) })}
+                  aria-label="Posición lateral de las columnas de humo"
+                />
+              </div>
+              <div className="row">
+                <span>Altura</span>
+                <input
+                  type="range"
+                  min={0.2}
+                  max={1}
+                  step={0.01}
+                  value={rakes.height}
+                  onChange={(e) => setRakes({ ...rakes, height: Number(e.target.value) })}
+                  aria-label="Altura de las columnas de humo"
+                />
+              </div>
+            </>
+          )}
           <div className="row">
             <span>Plano de corte</span>
             <button className="toggle" aria-pressed={slice !== null} aria-label="Mostrar el plano de corte" onClick={() => setSlice(slice === null ? 0.5 : null)} />

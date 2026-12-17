@@ -41,24 +41,30 @@ async function get(path: string): Promise<Response> {
 }
 
 export const api = {
-  async health(): Promise<{ ok: boolean; engine: string; gpu: string }> {
+  async health(): Promise<{ ok: boolean; engine: string; gpu: string; vramFree: number | null; vramTotal: number | null }> {
     return (await get('/api/health')).json()
   },
 
-  /** Crea un trabajo y devuelve su id. Los adjuntos de más de 256 KiB viajan comprimidos. */
+  /** Crea un trabajo (solo case.txt), sube cada adjunto en crudo y arranca el motor. Sin gzip ni base64. */
   async createJob(caseText: string, files: Record<string, Uint8Array>): Promise<string> {
-    const encoded: Record<string, string> = {}
-    for (const [name, data] of Object.entries(files)) {
-      const gz = data.byteLength > 256 * 1024 ? await gzip(data) : null
-      encoded[gz ? `${name}.gz` : name] = toBase64(gz ?? data)
-    }
     const r = await fetch(`${BASE}/api/jobs`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ case: caseText, files: encoded }),
+      body: JSON.stringify({ case: caseText }),
     })
     if (!r.ok) throw new Error(`POST /api/jobs: ${r.status} ${await r.text()}`)
-    return (await r.json()).id
+    const job = (await r.json()).id
+    for (const [name, data] of Object.entries(files)) {
+      const fr = await fetch(`${BASE}/api/jobs/${job}/files/${name}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/octet-stream' },
+        body: data as unknown as BodyInit,
+      })
+      if (!fr.ok) throw new Error(`PUT /api/jobs/${job}/files/${name}: ${fr.status} ${await fr.text()}`)
+    }
+    const sr = await fetch(`${BASE}/api/jobs/${job}/start`, { method: 'POST' })
+    if (!sr.ok) throw new Error(`POST /api/jobs/${job}/start: ${sr.status} ${await sr.text()}`)
+    return job
   },
 
   async status(id: string): Promise<JobStatus> {
@@ -125,6 +131,8 @@ export interface CaseInput {
   steps: number
   every: number
   downsample: number
+  /** Almacenamiento de poblaciones: 0=float32, 1=half (usa mitad de VRAM). */
+  storage: 0 | 1
 }
 
 /** Texto del caso y adjuntos para la API, a partir de la rejilla y la voxelización del modelo. */
@@ -132,6 +140,7 @@ export function buildCase(o: CaseInput): { text: string; files: Record<string, U
   const cells = o.lengthMeters / o.grid.voxel
   const re = Math.round((o.u * cells) / ((o.tau - 0.5) / 3))
   const sponge = Math.max(10, Math.round(0.05 * o.grid.nx))
+  const storage = o.storage === 1 ? 'storage half' : 'storage float32'
   const lines = [
     `# Sotavento: ${o.grid.nx} x ${o.grid.ny} x ${o.grid.nz}, voxel ${o.grid.voxel} m, Re ${re}`,
     `nx ${o.grid.nx}`,
@@ -149,6 +158,7 @@ export function buildCase(o: CaseInput): { text: string; files: Record<string, U
     `live_downsample ${o.downsample}`,
     'material material.u8',
     ...(o.wall === 'interpolated' ? ['sdf sdf.f32'] : []),
+    storage,
     'end',
   ]
   const files: Record<string, Uint8Array> = { 'material.u8': o.material }
@@ -186,16 +196,4 @@ export function coefficients(
   return { cd: samples ? cd / samples : NaN, cl: samples ? cl / samples : NaN, samples }
 }
 
-async function gzip(data: Uint8Array): Promise<Uint8Array> {
-  // El tipo de BodyInit en TS 7 no admite Uint8Array<ArrayBufferLike>; el valor es correcto.
-  const stream = new Response(data as unknown as BodyInit).body!.pipeThrough(new CompressionStream('gzip'))
-  return new Uint8Array(await new Response(stream).arrayBuffer())
-}
 
-function toBase64(data: Uint8Array): string {
-  let s = ''
-  for (let i = 0; i < data.length; i += 0x8000) {
-    s += String.fromCharCode(...data.subarray(i, i + 0x8000))
-  }
-  return btoa(s)
-}

@@ -1,11 +1,11 @@
 # Estado
 
-**Hito actual:** M6 en progreso (suelo móvil + desglose por piezas). Motor CUDA float32 confirmado. Siguiente: M7 (comparador A/B, nota) y M8 (pulido y despliegue).
+**Hito actual:** M7 en progreso (comparador A/B, nota) y M8 (pulido y despliegue).
 **Actualizado:** 17 dic 2026
 
 ## Hecho
 
-### M6 — Suelo móvil, desglose por piezas (en progreso)
+### M6 — Suelo móvil, desglose por piezas y ruedas (completado)
 
 - **Suelo móvil**: el visor ahora anima la cinta del túnel con rotación lenta (uniforme `uFloorRotation` en el shader FloorFS, rotación `this.time * 0.5` en el render loop). Indica visualmente el movimiento del suelo.
 - **Desglose por piezas**: `splitParts()` en `parts.ts` separa una malla en componentes conexas (máx. 12 piezas). El visor ya soporta `parts` y `materials` en `setMesh()`. La UI en App.tsx muestra materiales por pieza y permite guardarlos.

@@ -1,0 +1,21 @@
+{
+  "id": "objeto-mint-40-foot-shipping-container",
+  "name": "40 Foot Shipping Container",
+  "category": "Objetos y edificios",
+  "license": "CC0 1.0",
+  "author": "Mint (IA)",
+  "source": "https://mint.gg/free-3d-models/40-foot-shipping-container",
+  "length": 12.19,
+  "min": [
+    0.9999999403953552,
+    -0.9536442756652832,
+    8.462688327881551e-9
+  ],
+  "max": [
+    13.1899995803833,
+    4.15364408493042,
+    4.97675895690918
+  ],
+  "triangles": 18664,
+  "vertices": 23639
+}

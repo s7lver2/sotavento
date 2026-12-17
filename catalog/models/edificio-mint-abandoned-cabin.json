@@ -1,0 +1,21 @@
+{
+  "id": "edificio-mint-abandoned-cabin",
+  "name": "Abandoned Cabin",
+  "category": "Objetos y edificios",
+  "license": "CC0 1.0",
+  "author": "Mint (IA)",
+  "source": "https://mint.gg/free-3d-models/abandoned-cabin",
+  "length": 7,
+  "min": [
+    0.9999999403953552,
+    -1.4174103736877441,
+    3.189424546690134e-8
+  ],
+  "max": [
+    8,
+    4.617410182952881,
+    5.133728504180908
+  ],
+  "triangles": 19648,
+  "vertices": 23401
+}

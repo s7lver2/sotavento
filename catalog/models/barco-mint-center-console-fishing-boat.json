@@ -1,0 +1,21 @@
+{
+  "id": "barco-mint-center-console-fishing-boat",
+  "name": "Center Console Fishing Boat",
+  "category": "Motos, bicis y barcos",
+  "license": "CC0 1.0",
+  "author": "Mint (IA)",
+  "source": "https://mint.gg/free-3d-models/center-console-fishing-boat",
+  "length": 7.5,
+  "min": [
+    0.9999999403953552,
+    0.21717645227909088,
+    -5.5294261613880735e-8
+  ],
+  "max": [
+    8.5,
+    2.982823610305786,
+    4.410226821899414
+  ],
+  "triangles": 19878,
+  "vertices": 16776
+}

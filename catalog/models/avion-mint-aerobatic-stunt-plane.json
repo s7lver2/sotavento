@@ -1,0 +1,21 @@
+{
+  "id": "avion-mint-aerobatic-stunt-plane",
+  "name": "Aerobatic Stunt Plane",
+  "category": "Aviones y alas",
+  "license": "CC0 1.0",
+  "author": "Mint (IA)",
+  "source": "https://mint.gg/free-3d-models/aerobatic-stunt-plane",
+  "length": 8.5,
+  "min": [
+    1.0000001192092896,
+    -2.6499998569488525,
+    4.243711515528048e-8
+  ],
+  "max": [
+    8.625204086303711,
+    5.849999904632568,
+    3.3291122913360596
+  ],
+  "triangles": 19692,
+  "vertices": 15175
+}

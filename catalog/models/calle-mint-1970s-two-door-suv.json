@@ -1,0 +1,21 @@
+{
+  "id": "calle-mint-1970s-two-door-suv",
+  "name": "1970s Two-Door SUV",
+  "category": "Coches de calle",
+  "license": "CC0 1.0",
+  "author": "Mint (IA)",
+  "source": "https://mint.gg/free-3d-models/1970s-two-door-suv",
+  "length": 4.5,
+  "min": [
+    0.9999999403953552,
+    0.5768342018127441,
+    -4.578025958323906e-9
+  ],
+  "max": [
+    5.5,
+    2.6231658458709717,
+    2.139732837677002
+  ],
+  "triangles": 19310,
+  "vertices": 18679
+}

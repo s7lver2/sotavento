@@ -1,0 +1,21 @@
+{
+  "id": "moto-mint-adventure-touring-motorcycle",
+  "name": "Adventure Touring Motorcycle",
+  "category": "Motos, bicis y barcos",
+  "license": "CC0 1.0",
+  "author": "Mint (IA)",
+  "source": "https://mint.gg/free-3d-models/adventure-touring-motorcycle",
+  "length": 2.3,
+  "min": [
+    1,
+    1.0231815576553345,
+    -2.5589253382918287e-8
+  ],
+  "max": [
+    3.299999952316284,
+    2.176818370819092,
+    1.7396413087844849
+  ],
+  "triangles": 18762,
+  "vertices": 18940
+}

@@ -1,5 +1,89 @@
 [
   {
+    "id": "avion-mint-aerial-refueling-tanker",
+    "name": "Aerial Refueling Tanker Plane",
+    "category": "Aviones y alas",
+    "license": "CC0 1.0",
+    "author": "Mint (IA)",
+    "source": "https://mint.gg/free-3d-models/aerial-refueling-tanker",
+    "length": 45,
+    "min": [
+      1.0000007152557373,
+      -20.899999618530273,
+      -1.7695906251447013e-7
+    ],
+    "max": [
+      45.08280944824219,
+      24.100000381469727,
+      14.049507141113281
+    ],
+    "triangles": 19286,
+    "vertices": 14793
+  },
+  {
+    "id": "avion-mint-aerobatic-stunt-plane",
+    "name": "Aerobatic Stunt Plane",
+    "category": "Aviones y alas",
+    "license": "CC0 1.0",
+    "author": "Mint (IA)",
+    "source": "https://mint.gg/free-3d-models/aerobatic-stunt-plane",
+    "length": 8.5,
+    "min": [
+      1.0000001192092896,
+      -2.6499998569488525,
+      4.243711515528048e-8
+    ],
+    "max": [
+      8.625204086303711,
+      5.849999904632568,
+      3.3291122913360596
+    ],
+    "triangles": 19692,
+    "vertices": 15175
+  },
+  {
+    "id": "avion-mint-air-ambulance-helicopter",
+    "name": "Air Ambulance Helicopter",
+    "category": "Aviones y alas",
+    "license": "CC0 1.0",
+    "author": "Mint (IA)",
+    "source": "https://mint.gg/free-3d-models/air-ambulance-helicopter",
+    "length": 13,
+    "min": [
+      1.0000001192092896,
+      -3.8458635807037354,
+      -8.74048708965347e-8
+    ],
+    "max": [
+      14,
+      7.045863151550293,
+      6.322488307952881
+    ],
+    "triangles": 19324,
+    "vertices": 17968
+  },
+  {
+    "id": "avion-mint-commercial-passenger-airliner",
+    "name": "Commercial Passenger Airliner",
+    "category": "Aviones y alas",
+    "license": "CC0 1.0",
+    "author": "Mint (IA)",
+    "source": "https://mint.gg/free-3d-models/commercial-passenger-airliner",
+    "length": 40,
+    "min": [
+      1.0000005960464478,
+      -17.12657356262207,
+      -2.1903017000113323e-7
+    ],
+    "max": [
+      41,
+      20.32657241821289,
+      14.45882511138916
+    ],
+    "triangles": 19904,
+    "vertices": 15996
+  },
+  {
     "id": "avion-wright-flyer-1903",
     "name": "1903 Wright Flyer",
     "category": "Aviones y alas",
@@ -19,6 +103,69 @@
     ],
     "triangles": 149999,
     "vertices": 73249
+  },
+  {
+    "id": "barco-mint-blue-sea-kayak",
+    "name": "Blue Sea Kayak",
+    "category": "Motos, bicis y barcos",
+    "license": "CC0 1.0",
+    "author": "Mint (IA)",
+    "source": "https://mint.gg/free-3d-models/blue-sea-kayak",
+    "length": 4.2,
+    "min": [
+      0.9999999403953552,
+      1.1007369756698608,
+      -9.400685563321076e-9
+    ],
+    "max": [
+      5.199999809265137,
+      2.0992629528045654,
+      0.8504045605659485
+    ],
+    "triangles": 18874,
+    "vertices": 12842
+  },
+  {
+    "id": "barco-mint-catamaran-sailboat",
+    "name": "Catamaran Sailboat",
+    "category": "Motos, bicis y barcos",
+    "license": "CC0 1.0",
+    "author": "Mint (IA)",
+    "source": "https://mint.gg/free-3d-models/catamaran-sailboat",
+    "length": 12,
+    "min": [
+      0.9999999403953552,
+      -1.759311318397522,
+      -3.1058959848451195e-9
+    ],
+    "max": [
+      13,
+      4.959311485290527,
+      10.377312660217285
+    ],
+    "triangles": 19818,
+    "vertices": 18233
+  },
+  {
+    "id": "barco-mint-center-console-fishing-boat",
+    "name": "Center Console Fishing Boat",
+    "category": "Motos, bicis y barcos",
+    "license": "CC0 1.0",
+    "author": "Mint (IA)",
+    "source": "https://mint.gg/free-3d-models/center-console-fishing-boat",
+    "length": 7.5,
+    "min": [
+      0.9999999403953552,
+      0.21717645227909088,
+      -5.5294261613880735e-8
+    ],
+    "max": [
+      8.5,
+      2.982823610305786,
+      4.410226821899414
+    ],
+    "triangles": 19878,
+    "vertices": 16776
   },
   {
     "id": "barco-mint-wooden-rowboat",
@@ -84,6 +231,111 @@
     "vertices": 3184
   },
   {
+    "id": "calle-mint-1920s-boattail-speedster",
+    "name": "1920s Boattail Speedster",
+    "category": "Coches de calle",
+    "license": "CC0 1.0",
+    "author": "Mint (IA)",
+    "source": "https://mint.gg/free-3d-models/1920s-boattail-speedster",
+    "length": 4.2,
+    "min": [
+      0.9999999403953552,
+      0.6993350982666016,
+      -1.9767512071666715e-8
+    ],
+    "max": [
+      5.199999809265137,
+      2.5006649494171143,
+      1.4362733364105225
+    ],
+    "triangles": 19268,
+    "vertices": 20777
+  },
+  {
+    "id": "calle-mint-1950s-sports-car",
+    "name": "1950s European Sports Car",
+    "category": "Coches de calle",
+    "license": "CC0 1.0",
+    "author": "Mint (IA)",
+    "source": "https://mint.gg/free-3d-models/1950s-european-sports-car",
+    "length": 4.5,
+    "min": [
+      1,
+      0.662527859210968,
+      3.5057841074603857e-9
+    ],
+    "max": [
+      5.5,
+      2.5374722480773926,
+      1.3245443105697632
+    ],
+    "triangles": 19822,
+    "vertices": 15074
+  },
+  {
+    "id": "calle-mint-1970s-custom-van",
+    "name": "1970s Custom Van",
+    "category": "Coches de calle",
+    "license": "CC0 1.0",
+    "author": "Mint (IA)",
+    "source": "https://mint.gg/free-3d-models/1970s-custom-van",
+    "length": 4.8,
+    "min": [
+      0.9999998807907104,
+      0.3709182143211365,
+      5.4231115598213364e-8
+    ],
+    "max": [
+      5.800000190734863,
+      2.8290817737579346,
+      2.3329739570617676
+    ],
+    "triangles": 19692,
+    "vertices": 17860
+  },
+  {
+    "id": "calle-mint-1970s-two-door-suv",
+    "name": "1970s Two-Door SUV",
+    "category": "Coches de calle",
+    "license": "CC0 1.0",
+    "author": "Mint (IA)",
+    "source": "https://mint.gg/free-3d-models/1970s-two-door-suv",
+    "length": 4.5,
+    "min": [
+      0.9999999403953552,
+      0.5768342018127441,
+      -4.578025958323906e-9
+    ],
+    "max": [
+      5.5,
+      2.6231658458709717,
+      2.139732837677002
+    ],
+    "triangles": 19310,
+    "vertices": 18679
+  },
+  {
+    "id": "calle-mint-1980s-boxy-hatchback",
+    "name": "1980s Boxy Hatchback",
+    "category": "Coches de calle",
+    "license": "CC0 1.0",
+    "author": "Mint (IA)",
+    "source": "https://mint.gg/free-3d-models/1980s-boxy-hatchback",
+    "length": 4,
+    "min": [
+      0.9999999403953552,
+      0.6367700099945068,
+      -7.861348017002001e-9
+    ],
+    "max": [
+      5,
+      2.563230037689209,
+      1.516698956489563
+    ],
+    "triangles": 19624,
+    "vertices": 15556
+  },
+  {
     "id": "calle-mint-family-sedan",
     "name": "1990s Family Sedan",
     "category": "Coches de calle",
@@ -103,6 +355,27 @@
     ],
     "triangles": 19938,
     "vertices": 16359
+  },
+  {
+    "id": "edificio-mint-abandoned-cabin",
+    "name": "Abandoned Cabin",
+    "category": "Objetos y edificios",
+    "license": "CC0 1.0",
+    "author": "Mint (IA)",
+    "source": "https://mint.gg/free-3d-models/abandoned-cabin",
+    "length": 7,
+    "min": [
+      0.9999999403953552,
+      -1.4174103736877441,
+      3.189424546690134e-8
+    ],
+    "max": [
+      8,
+      4.617410182952881,
+      5.133728504180908
+    ],
+    "triangles": 19648,
+    "vertices": 23401
   },
   {
     "id": "edificio-mint-skyscraper",
@@ -168,6 +441,111 @@
     "vertices": 18720
   },
   {
+    "id": "f1-mint-gt-race-car",
+    "name": "GT Race Car",
+    "category": "Coches de F1",
+    "license": "CC0 1.0",
+    "author": "Mint (IA)",
+    "source": "https://mint.gg/free-3d-models/gt-race-car",
+    "length": 4.6,
+    "min": [
+      1,
+      0.5406644344329834,
+      1.065747046169463e-8
+    ],
+    "max": [
+      5.599999904632568,
+      2.6593356132507324,
+      1.3014934062957764
+    ],
+    "triangles": 18848,
+    "vertices": 17520
+  },
+  {
+    "id": "f1-mint-vintage-grand-prix-race-car",
+    "name": "Vintage Grand Prix Race Car",
+    "category": "Coches de F1",
+    "license": "CC0 1.0",
+    "author": "Mint (IA)",
+    "source": "https://mint.gg/free-3d-models/vintage-grand-prix-race-car",
+    "length": 4.4,
+    "min": [
+      1.0000001192092896,
+      0.7115337252616882,
+      -2.210983574002512e-8
+    ],
+    "max": [
+      5.400000095367432,
+      2.488466262817383,
+      1.048911452293396
+    ],
+    "triangles": 19712,
+    "vertices": 16139
+  },
+  {
+    "id": "moto-mint-adventure-touring-motorcycle",
+    "name": "Adventure Touring Motorcycle",
+    "category": "Motos, bicis y barcos",
+    "license": "CC0 1.0",
+    "author": "Mint (IA)",
+    "source": "https://mint.gg/free-3d-models/adventure-touring-motorcycle",
+    "length": 2.3,
+    "min": [
+      1,
+      1.0231815576553345,
+      -2.5589253382918287e-8
+    ],
+    "max": [
+      3.299999952316284,
+      2.176818370819092,
+      1.7396413087844849
+    ],
+    "triangles": 18762,
+    "vertices": 18940
+  },
+  {
+    "id": "objeto-mint-40-foot-shipping-container",
+    "name": "40 Foot Shipping Container",
+    "category": "Objetos y edificios",
+    "license": "CC0 1.0",
+    "author": "Mint (IA)",
+    "source": "https://mint.gg/free-3d-models/40-foot-shipping-container",
+    "length": 12.19,
+    "min": [
+      0.9999999403953552,
+      -0.9536442756652832,
+      8.462688327881551e-9
+    ],
+    "max": [
+      13.1899995803833,
+      4.15364408493042,
+      4.97675895690918
+    ],
+    "triangles": 18664,
+    "vertices": 23639
+  },
+  {
+    "id": "objeto-mint-concrete-jersey-barrier",
+    "name": "Concrete Jersey Barrier",
+    "category": "Objetos y edificios",
+    "license": "CC0 1.0",
+    "author": "Mint (IA)",
+    "source": "https://mint.gg/free-3d-models/concrete-jersey-barrier",
+    "length": 3.2,
+    "min": [
+      1,
+      0.9515172839164734,
+      -1.746280631209629e-8
+    ],
+    "max": [
+      4.199999809265137,
+      2.2484827041625977,
+      1.5577818155288696
+    ],
+    "triangles": 19118,
+    "vertices": 11129
+  },
+  {
     "id": "objeto-mint-traffic-cone",
     "name": "Orange Traffic Cone",
     "category": "Objetos y edificios",
@@ -229,5 +607,47 @@
     ],
     "triangles": 1666,
     "vertices": 2864
+  },
+  {
+    "id": "tren-mint-black-steam-locomotive",
+    "name": "Black Steam Locomotive",
+    "category": "Trenes",
+    "license": "CC0 1.0",
+    "author": "Mint (IA)",
+    "source": "https://mint.gg/free-3d-models/black-steam-locomotive",
+    "length": 25,
+    "min": [
+      1.0000001192092896,
+      -1.7449301481246948,
+      -2.2858944248582702e-7
+    ],
+    "max": [
+      26,
+      4.944930076599121,
+      10.737651824951172
+    ],
+    "triangles": 19586,
+    "vertices": 22866
+  },
+  {
+    "id": "tren-mint-blue-metro-train-car",
+    "name": "Blue Metro Train Car",
+    "category": "Trenes",
+    "license": "CC0 1.0",
+    "author": "Mint (IA)",
+    "source": "https://mint.gg/free-3d-models/blue-metro-train-car",
+    "length": 25,
+    "min": [
+      1.0000001192092896,
+      -2.3115577697753906,
+      3.61852769970028e-11
+    ],
+    "max": [
+      26,
+      5.5115580558776855,
+      10.145511627197266
+    ],
+    "triangles": 18640,
+    "vertices": 18696
   }
 ]

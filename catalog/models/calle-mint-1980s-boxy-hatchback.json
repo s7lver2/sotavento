@@ -1,0 +1,21 @@
+{
+  "id": "calle-mint-1980s-boxy-hatchback",
+  "name": "1980s Boxy Hatchback",
+  "category": "Coches de calle",
+  "license": "CC0 1.0",
+  "author": "Mint (IA)",
+  "source": "https://mint.gg/free-3d-models/1980s-boxy-hatchback",
+  "length": 4,
+  "min": [
+    0.9999999403953552,
+    0.6367700099945068,
+    -7.861348017002001e-9
+  ],
+  "max": [
+    5,
+    2.563230037689209,
+    1.516698956489563
+  ],
+  "triangles": 19624,
+  "vertices": 15556
+}

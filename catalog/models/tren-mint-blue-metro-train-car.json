@@ -1,0 +1,21 @@
+{
+  "id": "tren-mint-blue-metro-train-car",
+  "name": "Blue Metro Train Car",
+  "category": "Trenes",
+  "license": "CC0 1.0",
+  "author": "Mint (IA)",
+  "source": "https://mint.gg/free-3d-models/blue-metro-train-car",
+  "length": 25,
+  "min": [
+    1.0000001192092896,
+    -2.3115577697753906,
+    3.61852769970028e-11
+  ],
+  "max": [
+    26,
+    5.5115580558776855,
+    10.145511627197266
+  ],
+  "triangles": 18640,
+  "vertices": 18696
+}

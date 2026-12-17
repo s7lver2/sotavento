@@ -1,0 +1,21 @@
+{
+  "id": "avion-mint-commercial-passenger-airliner",
+  "name": "Commercial Passenger Airliner",
+  "category": "Aviones y alas",
+  "license": "CC0 1.0",
+  "author": "Mint (IA)",
+  "source": "https://mint.gg/free-3d-models/commercial-passenger-airliner",
+  "length": 40,
+  "min": [
+    1.0000005960464478,
+    -17.12657356262207,
+    -2.1903017000113323e-7
+  ],
+  "max": [
+    41,
+    20.32657241821289,
+    14.45882511138916
+  ],
+  "triangles": 19904,
+  "vertices": 15996
+}

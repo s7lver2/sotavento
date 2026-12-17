@@ -1,0 +1,21 @@
+{
+  "id": "avion-mint-aerial-refueling-tanker",
+  "name": "Aerial Refueling Tanker Plane",
+  "category": "Aviones y alas",
+  "license": "CC0 1.0",
+  "author": "Mint (IA)",
+  "source": "https://mint.gg/free-3d-models/aerial-refueling-tanker",
+  "length": 45,
+  "min": [
+    1.0000007152557373,
+    -20.899999618530273,
+    -1.7695906251447013e-7
+  ],
+  "max": [
+    45.08280944824219,
+    24.100000381469727,
+    14.049507141113281
+  ],
+  "triangles": 19286,
+  "vertices": 14793
+}

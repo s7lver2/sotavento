@@ -1,0 +1,21 @@
+{
+  "id": "avion-mint-air-ambulance-helicopter",
+  "name": "Air Ambulance Helicopter",
+  "category": "Aviones y alas",
+  "license": "CC0 1.0",
+  "author": "Mint (IA)",
+  "source": "https://mint.gg/free-3d-models/air-ambulance-helicopter",
+  "length": 13,
+  "min": [
+    1.0000001192092896,
+    -3.8458635807037354,
+    -8.74048708965347e-8
+  ],
+  "max": [
+    14,
+    7.045863151550293,
+    6.322488307952881
+  ],
+  "triangles": 19324,
+  "vertices": 17968
+}

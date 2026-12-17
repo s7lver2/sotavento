@@ -1,0 +1,21 @@
+{
+  "id": "f1-mint-vintage-grand-prix-race-car",
+  "name": "Vintage Grand Prix Race Car",
+  "category": "Coches de F1",
+  "license": "CC0 1.0",
+  "author": "Mint (IA)",
+  "source": "https://mint.gg/free-3d-models/vintage-grand-prix-race-car",
+  "length": 4.4,
+  "min": [
+    1.0000001192092896,
+    0.7115337252616882,
+    -2.210983574002512e-8
+  ],
+  "max": [
+    5.400000095367432,
+    2.488466262817383,
+    1.048911452293396
+  ],
+  "triangles": 19712,
+  "vertices": 16139
+}

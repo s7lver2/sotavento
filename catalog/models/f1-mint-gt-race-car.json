@@ -1,0 +1,21 @@
+{
+  "id": "f1-mint-gt-race-car",
+  "name": "GT Race Car",
+  "category": "Coches de F1",
+  "license": "CC0 1.0",
+  "author": "Mint (IA)",
+  "source": "https://mint.gg/free-3d-models/gt-race-car",
+  "length": 4.6,
+  "min": [
+    1,
+    0.5406644344329834,
+    1.065747046169463e-8
+  ],
+  "max": [
+    5.599999904632568,
+    2.6593356132507324,
+    1.3014934062957764
+  ],
+  "triangles": 18848,
+  "vertices": 17520
+}

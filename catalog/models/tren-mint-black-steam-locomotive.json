@@ -1,0 +1,21 @@
+{
+  "id": "tren-mint-black-steam-locomotive",
+  "name": "Black Steam Locomotive",
+  "category": "Trenes",
+  "license": "CC0 1.0",
+  "author": "Mint (IA)",
+  "source": "https://mint.gg/free-3d-models/black-steam-locomotive",
+  "length": 25,
+  "min": [
+    1.0000001192092896,
+    -1.7449301481246948,
+    -2.2858944248582702e-7
+  ],
+  "max": [
+    26,
+    4.944930076599121,
+    10.737651824951172
+  ],
+  "triangles": 19586,
+  "vertices": 22866
+}

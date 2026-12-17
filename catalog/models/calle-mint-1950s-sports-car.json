@@ -1,0 +1,21 @@
+{
+  "id": "calle-mint-1950s-sports-car",
+  "name": "1950s European Sports Car",
+  "category": "Coches de calle",
+  "license": "CC0 1.0",
+  "author": "Mint (IA)",
+  "source": "https://mint.gg/free-3d-models/1950s-european-sports-car",
+  "length": 4.5,
+  "min": [
+    1,
+    0.662527859210968,
+    3.5057841074603857e-9
+  ],
+  "max": [
+    5.5,
+    2.5374722480773926,
+    1.3245443105697632
+  ],
+  "triangles": 19822,
+  "vertices": 15074
+}

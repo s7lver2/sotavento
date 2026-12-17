@@ -1,0 +1,21 @@
+{
+  "id": "calle-mint-1920s-boattail-speedster",
+  "name": "1920s Boattail Speedster",
+  "category": "Coches de calle",
+  "license": "CC0 1.0",
+  "author": "Mint (IA)",
+  "source": "https://mint.gg/free-3d-models/1920s-boattail-speedster",
+  "length": 4.2,
+  "min": [
+    0.9999999403953552,
+    0.6993350982666016,
+    -1.9767512071666715e-8
+  ],
+  "max": [
+    5.199999809265137,
+    2.5006649494171143,
+    1.4362733364105225
+  ],
+  "triangles": 19268,
+  "vertices": 20777
+}

@@ -12,6 +12,10 @@ __pycache__/
 *.pyc
 /backend/jobs/
 
+# originales de alta fidelidad (cientos de MB): se descargan, no se versionan; la procedencia
+# queda en docs/CATALOGO-HIRES.md y el modelo convertido, en catalog/models/
+/catalog/raw-hires/
+
 # nativo
 build/
 

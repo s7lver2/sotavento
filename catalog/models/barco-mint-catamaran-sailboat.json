@@ -1,0 +1,21 @@
+{
+  "id": "barco-mint-catamaran-sailboat",
+  "name": "Catamaran Sailboat",
+  "category": "Motos, bicis y barcos",
+  "license": "CC0 1.0",
+  "author": "Mint (IA)",
+  "source": "https://mint.gg/free-3d-models/catamaran-sailboat",
+  "length": 12,
+  "min": [
+    0.9999999403953552,
+    -1.759311318397522,
+    -3.1058959848451195e-9
+  ],
+  "max": [
+    13,
+    4.959311485290527,
+    10.377312660217285
+  ],
+  "triangles": 19818,
+  "vertices": 18233
+}

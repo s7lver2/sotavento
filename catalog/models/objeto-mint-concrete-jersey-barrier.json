@@ -1,0 +1,21 @@
+{
+  "id": "objeto-mint-concrete-jersey-barrier",
+  "name": "Concrete Jersey Barrier",
+  "category": "Objetos y edificios",
+  "license": "CC0 1.0",
+  "author": "Mint (IA)",
+  "source": "https://mint.gg/free-3d-models/concrete-jersey-barrier",
+  "length": 3.2,
+  "min": [
+    1,
+    0.9515172839164734,
+    -1.746280631209629e-8
+  ],
+  "max": [
+    4.199999809265137,
+    2.2484827041625977,
+    1.5577818155288696
+  ],
+  "triangles": 19118,
+  "vertices": 11129
+}

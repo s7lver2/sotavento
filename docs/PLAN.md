@@ -75,8 +75,8 @@
 | Dibujo | WebGL2 con renderizador propio (cámara orbital, mallas, cortes, partículas, HUD). Sin Three.js |
 | Solver navegador | WebGPU compute (WGSL), en un Web Worker |
 | Importación | Parsers propios STL/OBJ/GLB; campo de distancias en un worker (BVH + número de enrollamiento) |
-| Backend local | Python (FastAPI) que lanza y vigila `lbm_cuda.exe`; C++17 + CUDA 13.2 + CMake + MSVC 2022 BuildTools |
-| Herramientas | `tools/` en Python: `build.py`, `package.py`, `import_model.py`, `validate.py`. Puerto fijo |
+| Backend local | Python (Starlette + uvicorn) que lanza y vigila `lbm_cuda.exe`; C++17 + CUDA 13.2 + CMake + MSVC 2022 BuildTools |
+| Herramientas | `tools/` en Python: `build.py`, `package.py`, `validate.py`, `validate_cuda.py`, `cases.py`, `check_api.py`. Puerto fijo |
 | Documentación | `docs/PLAN.md`, `STATE.md`, `DECISIONES.md`, `APRENDIZAJE.md`, `SOLVER-SPEC.md`, `CATALOGO.md` |
 
 ---
@@ -98,33 +98,35 @@ Las dos implementaciones siguen esta misma especificación, que se detalla en `d
 
 ### Casos de validación obligatorios
 
-| Caso | Referencia | Tolerancia objetivo |
-|---|---|---|
-| Decaimiento de vórtices de Taylor-Green | Viscosidad teórica | ±2 % |
-| Cavidad con tapa móvil, Re 100, 128² | Perfil de u de Ghia et al. 1982 en la línea central | Desviación máx de u/U < 0,03 (medida 0,0146) |
-| Esfera, Re 100 | Cd ≈ 1,09 | ±10 % con D = 24 (medido 7,7 %; D = 40: 6,8 %) |
-| Esfera, Re 1000 | Cd ≈ 0,47 | ±15 % |
-| Cubo, Re alto | Cd ≈ 1,05 | ±15 % |
-| Cuerpo de Ahmed, 25° (M6) | Cd ≈ 0,298 | ±15 % |
+| Caso | Referencia | Tolerancia objetivo | Medido (CUDA) |
+|---|---|---|---|
+| Decaimiento de vórtices de Taylor-Green, 64³ | Viscosidad teórica | ±2 % | 0,72 % |
+| Cavidad con tapa móvil, Re 100, 128² | Perfil de u de Ghia et al. 1982 en la línea central | Desviación máx de u/U < 0,03 | 0,0147 |
+| Esfera, Re 100, D = 24 | Cd ≈ 1,09 | ±10 % | 8,7 % |
+| Esfera, Re 100, D = 64 | Cd ≈ 1,09 | ±10 % | 8,5 % |
+| Esfera, Re 1000 | Cd ≈ 0,47 | ±15 % | 14,1 % (D = 32, C_s = 0,08) |
+| Cubo, Re alto | Cd ≈ 1,05 | ±15 % | pendiente |
+| Cuerpo de Ahmed, 25° (M6) | Cd ≈ 0,298 | ±15 % | pendiente |
 
 ---
 
 ## 6. Modos
 
-Túnel de referencia: 10 × 3,2 × 1,6 m. Tiempos para una RTX 4070 SUPER, a partir de los ~2.000 MLUPS medidos en el navegador.
+El túnel se dimensiona a partir del modelo: 2,5 × su largo, 5 × su ancho y 2,5 × su alto, con la nariz a 0,8 × su largo de la entrada. Con un coche el bloqueo queda en torno al 6 %, que es lo que hace falta para que el Cd no salga inflado (ver `docs/SOLVER-SPEC.md`, sección 10). Los modos fijan el número de celdas; el vóxel sale del tamaño del túnel.
 
-| Modo | Vóxel | Celdas | VRAM | Tiempo | Para qué |
-|---|---|---|---|---|---|
-| Rápido | 4 cm | 0,8 M | 135 MB | ~5 s | Ver el flujo y comparar formas |
-| Estándar | 2 cm | 6,4 M | 1,1 GB | ~1 min | Cd y Cl comparables entre ejecuciones |
-| Fino | 1,4 cm | 19 M | 3,2 GB | 5-10 min | Mejor estela; solo GPUs de 8 GB o más |
-| Ultra (CUDA) | ~1 cm | 50-55 M | ~8 GB | 45-90 min | Lo más cerca de un túnel que llegaremos |
+| Modo | Celdas | VRAM | Tiempo (RTX 4070 SUPER, CUDA) | Para qué |
+|---|---|---|---|---|
+| Rápido | 3 M | 0,45 GB | ~30 s | Ver el flujo y comparar formas |
+| Estándar | 15 M | 2,2 GB | ~3 min | Cd y Cl comparables entre ejecuciones |
+| Fino | 45 M | 6,7 GB | ~14 min | Mejor estela; solo GPUs de 8 GB o más |
+
+Tiempos para un coche de 5,5 m (túnel de 14 × 10 × 2,5 m), con 6 tiempos de paso del flujo por el dominio y el rendimiento medido del motor CUDA (1500-2400 MLUPS).
 
 **Límite real de memoria:** el tope de 2 GB por buffer de WebGPU no es el único. Windows limita la memoria de GPU que se puede comprometer y una asignación de varios GB puede fallar con `E_OUTOFMEMORY` aunque la GPU tenga memoria libre. La app debe sondear la asignación al elegir modo y bajar de resolución si falla.
 
 Además:
 
-- **Viento:** lento / real / extremo (cambia el número de Reynolds).
+- **Viento:** lento / real / extremo. Cada modo fija la viscosidad (τ₀ = 0,56 / 0,52 / 0,505) y con ella el Reynolds efectivo, que es el que cabe en la rejilla; la interfaz muestra ese Reynolds, no el de un objeto real.
 - **Vista:** simple (todo por defecto) / experto (todos los parámetros).
 - **Educativo:** glosario, explicaciones contextuales y recorridos guiados.
 
@@ -133,6 +135,8 @@ Además:
 ## 7. Hitos
 
 Cada hito es autocontenido: un commit al terminar (convención ClaudeChan) y `docs/STATE.md` actualizado para poder retomarlo tras una pausa. Las sesiones son orientativas.
+
+**Orden revisado (17 dic 2026).** El producto en CUDA es el camino principal. Orden de trabajo: M0 → M1 → M5 (motor CUDA y API) → M2 (visor) → M3 (importación) → M4 (modos) → M6 → M7 → M8. El solver del navegador (M1) se queda como preview rápido y no recibe más funciones hasta que CUDA esté a la par.
 
 ### M0 — Bootstrap (1 sesión)
 
@@ -189,15 +193,15 @@ Cada hito es autocontenido: un commit al terminar (convención ClaudeChan) y `do
 **Hecho cuando:** alguien que llega por primera vez pulsa simular en modo simple y entiende qué está viendo sin salir de la app.
 **Qué aprendes:** capa límite y por qué cambia todo con el viento.
 
-### M5 — Backend local en CUDA (4-6 sesiones)
+### M5 — Motor CUDA y API local (siguiente hito)
 
-- `native/`: proyecto CMake con `lbm_cuda.exe`; kernel CUDA como traducción directa del kernel WGSL.
-- Mismo formato de caso (SDF + JSON) y mismo formato de snapshot que el navegador.
-- `backend/`: API HTTP en Python (crear trabajo, estado, snapshot), sirve `web/dist`.
-- Integración en el frontend: detección del backend y modos fino/ultra.
-- Validación cruzada: WGSL y CUDA deben coincidir en los casos de referencia.
+- `native/`: proyecto CMake con `lbm_cuda.exe` (C++17 + CUDA 13.2). Kernel D3Q19 con patrón AA, BGK, contornos de túnel y fuerza por intercambio de momento: traducción directa del kernel WGSL.
+- Formato de caso propio (parámetros + material + SDF) y snapshots binarios. Herramientas en Python para generar casos.
+- Validación con los mismos tres casos (Taylor-Green, cavidad, esfera) y prueba de resolución: esfera a D = 64.
+- `backend/`: API local en Python (FastAPI) que lanza el ejecutable, expone progreso, fuerzas y snapshots, y sirve `web/dist`.
+- Integración en la página: la validación y los resultados se ven también desde CUDA.
 
-**Hecho cuando:** el modo ultra corre en el PC del usuario y se ve en directo en el visor.
+**Hecho cuando:** la esfera a D = 64 corre en CUDA, su Cd se compara con la referencia y con el solver del navegador, y la API devuelve un trabajo completo de punta a punta.
 **Qué aprendes:** cómo se comunica un solver con un visor y cómo se mantiene la coherencia entre dos implementaciones.
 
 ### M6 — F1 de verdad (4 sesiones)

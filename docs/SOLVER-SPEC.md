@@ -95,7 +95,8 @@ f_i^in = f_opp(i)(x) + 6 w_i ρ_w (c_i · u_w)
 ## 8. Fuerzas y coeficientes
 
 - **Intercambio de momento:** por cada enlace de rebote, la fuerza sobre el sólido es `−(f_i^in + f_opp(i)) c_i`.
-- Se acumula en punto fijo (`i32` atómico) en un buffer de 4 enteros. Solo lo escriben las celdas de una lista precalculada de celdas de fluido adyacentes a sólido, para evitar contención.
+- **Término estático:** esa suma incluye la presión ambiente (ρ = 1): `Σ −2 w_i c_i`. Para un sólido cerrado vale exactamente cero, pero si el sólido está cortado por el suelo o las paredes del túnel, o si la malla es abierta, no se cancela: con un coche apoyado en el suelo salía un Cl de −80 en vez de un valor de orden 1. El motor lo calcula al arrancar (`native/src/force.cpp`) y lo resta de la fuerza medida.
+- Se acumula en punto fijo y se lee cada intervalo. En CUDA, con acumulador de 64 bits y escala 1e-7, el sesgo es despreciable. En el navegador, con `i32` y escala 1e-4, el truncamiento por hilo sesga el Cd ~0,9 % a la baja: cada celda de superficie aporta ±0,33 y la fuerza total es la diferencia entre barlovento y sotavento, así que los truncamientos no se cancelan (medido: 1,174 con 1e-4 frente a 1,185 con 1e-7 en la misma ejecución).
 - `Cd = F_x / (½ ρ U² A)`, `Cl = F_y / (½ ρ U² A)`, con `A` el área frontal proyectada de la máscara.
 - **Desglose por piezas (M6):** cada celda de la lista lleva su id de pieza.
 
@@ -105,31 +106,64 @@ f_i^in = f_opp(i)(x) + 6 w_i ρ_w (c_i · u_w)
 - Formato `FieldSnapshot`: cabecera (dimensiones, vóxel, origen, paso, tiempo) + `Float32Array` de `ρ` + `Float32Array` de `u` (3 canales).
 - **Presión por vértice:** en CPU, para cada vértice de la malla se muestrea `ρ` en `p + n·0,75 Δx` (celda de fluido más cercana) y se convierte a `Cp`. El visor colorea por vértice.
 
+### Formato de snapshot del motor CUDA (`live.bin`, `final.bin`)
+
+Little-endian. Cabecera de 24 bytes: magic `STVN` (4 bytes), versión `u32` = 1, `nx`, `ny`, `nz` y `step` (`u32`). Después, cuatro arrays `float32` de `nx·ny·nz`: `rho`, `ux`, `uy`, `uz`, con índice `x + nx·(y + ny·z)`.
+
+`live.bin` se sobrescribe en cada intervalo y `final.bin` se escribe al terminar; ambos usan el factor `live_downsample` del caso (1 = resolución completa). Las celdas sólidas conservan el estado inicial: el visor las enmascara con el material.
+
+**El fichero puede leerse a medias mientras el motor lo reescribe:** el lector debe comprobar que el tamaño es `24 + 16·nx·ny·nz` y reintentar si no cuadra.
+
 ## 10. Validación
 
-| Caso | Referencia | Tolerancia |
-|---|---|---|
-| Decaimiento de vórtices de Taylor-Green | Viscosidad teórica | ±2 % |
-| Cavidad con tapa móvil, Re 100, 128² | Perfil de u de Ghia et al. 1982 en la línea central | Desviación máx de u/U < 0,03 |
-| Esfera, Re 100 | Cd ≈ 1,09 | ±10 % con D = 24 (medido 7,7 %) |
-| Esfera, Re 1000 | Cd ≈ 0,47 | ±15 % |
-| Cubo, Re alto | Cd ≈ 1,05 | ±15 % |
-| Cuerpo de Ahmed, 25° (M6) | Cd ≈ 0,298 | ±15 % |
+| Caso | Referencia | Tolerancia | WGSL (navegador) | CUDA |
+|---|---|---|---|---|
+| Decaimiento de vórtices de Taylor-Green, 64³ | Viscosidad teórica | ±2 % | 0,58 % | 0,72 % |
+| Cavidad con tapa móvil, Re 100, 128² | Ghia et al. 1982, línea central | u/U < 0,03 | 0,0146 | 0,0147 |
+| Esfera, Re 100, D = 24 | Cd ≈ 1,09 | ±10 % | 7,7 %* | 8,7 % |
+| Esfera, Re 100, D = 64 (túnel de 4,5 D) | Cd ≈ 1,09 | ±10 % | no cabe | 8,5 % |
+| Esfera, Re 1000 | Cd ≈ 0,47 | ±15 % | — | 14,1 % con D = 32 y C_s = 0,08; 18,8 % con C_s = 0,12 |
+| Cubo, Re alto | Cd ≈ 1,05 | ±15 % | — | pendiente |
+| Cuerpo de Ahmed, 25° (M6) | Cd ≈ 0,298 | ±15 % | — | pendiente |
 
-`tools/validate.py` ejecuta los casos y compara. Sin tests unitarios.
+`*` El navegador acumula la fuerza con escala 1e-4 y su Cd sale ~0,9 % bajo (sección 8). En Taylor-Green, el 0,72 % de CUDA es una estimación de dos puntos (amplitud inicial y final) y el 0,58 % del navegador una regresión de 30 muestras: la diferencia es del estimador, no del solver.
 
-La tolerancia de la esfera no es la del método: el error medido es 7,7 % con D = 24 y 6,8 % con D = 40. Domina el escalón (≈ 1,9/D) y queda un suelo de ~2 % que no es del kernel. Bajar del 5 % exige D ≥ 60, que no cabe en un navegador.
+`python tools/validate.py` (navegador) y `python tools/validate_cuda.py` (motor CUDA) ejecutan los casos y comparan. Sin tests unitarios.
+
+### De dónde sale el error de la esfera
+
+Con el túnel de 9D × 6D × 6D, el Cd medido en CUDA sigue `Cd ≈ 1,14 + 1,1/D`:
+
+| D (celdas) | 24 | 32 | 40 | 48 |
+|---|---|---|---|---|
+| Cd | 1,185 | 1,179 | 1,168 | 1,162 |
+| Error | 8,7 % | 8,1 % | 7,2 % | 6,6 % |
+| MLUPS | 1774 | 1512 | 1568 | 2428 |
+
+- **Escalón** (`1,1/D`): la superficie curva se ve como escalones. Aporta 4,6 % a D = 24 y 2,3 % a D = 48.
+- **Bloqueo:** con D = 32, el túnel de 6 D de ancho da 1,179; con 10 D, 1,170; con 14 D, 1,170. El efecto es pequeño con una esfera y se satura.
+- **Entrada demasiado cerca:** con el centro de la esfera a 6 D de la entrada en vez de a 2,5 D, el Cd baja de 1,179 a 1,150. El producto separa la nariz 0,8 × el largo del modelo.
+- **Resto** (≈ 2 % a D = 32): no es del kernel. Se han descartado la salida (con el túnel de 14 D de largo sale 1,178) y la compresibilidad (con u = 0,05, Mach 0,087 en vez de 0,17, sale 1,182).
+
+Bajar del 5 % exige D ≥ 60 y un túnel ancho: no cabe en un navegador, pero sí en CUDA.
+
+### A Reynolds alto
+
+La esfera a Re 1000 da Cd 0,576 con D = 24 (22,5 %) y 0,558 con D = 32 y C_s = 0,12 (18,8 %); con C_s = 0,08 baja a 0,536 (14,1 %), ya dentro de la tolerancia. La capa límite mide ~D/√Re, o sea menos de una celda con D = 24-32, y Smagorinsky añade viscosidad donde no se resuelve: cuanto mayor es C_s, más se aleja el Cd. El error baja con la resolución y con C_s, pero despacio.
+
+**Consecuencia para el producto:** el Reynolds que se puede simular lo limita la rejilla (ver `docs/APRENDIZAJE.md`). Los modos de viento fijan τ₀ y la interfaz muestra el Reynolds efectivo; los números sirven para comparar formas y ejecuciones, no como valor absoluto.
 
 ## 11. Presupuesto
 
-| Modo | Vóxel | Celdas | Memoria | Tiempo (RTX 4070 SUPER) |
-|---|---|---|---|---|
-| Rápido | 4 cm | 0,8 M | ~130 MB | ~5 s |
-| Estándar | 2 cm | 6,4 M | ~1,0 GB | ~1 min |
-| Fino | 1,4 cm | 19 M | ~3,1 GB | 5-10 min |
-| Ultra (CUDA) | ~1 cm | 50-55 M | ~9 GB | 45-90 min (estimado) |
+El túnel se dimensiona a partir del modelo: 2,2 × su largo, 5 × su ancho y 2,5 × su alto, con la nariz a 0,5 × su largo de la entrada. Los modos fijan el número de celdas y el vóxel sale del tamaño del túnel.
 
-Túnel de referencia: 10 × 3,2 × 1,6 m. Memoria: 152 B/celda (poblaciones) + 8 B/celda (material y SDF). Rendimiento medido en el navegador: ~2.000 MLUPS (10,4 ms/paso con 20,7 M de celdas).
+| Modo | Celdas | VRAM | Tiempo (RTX 4070 SUPER, CUDA) |
+|---|---|---|---|
+| Rápido | 3 M | 0,45 GB | ~30 s |
+| Estándar | 15 M | 2,2 GB | ~3 min |
+| Fino | 45 M | 6,7 GB | ~14 min |
+
+Tiempos para un coche de 5,5 m con 6 tiempos de paso del flujo por el dominio. Memoria: 152 B/celda (poblaciones) + 5 B/celda (material y SDF). Rendimiento medido del motor CUDA: 1500-2400 MLUPS (37 M de celdas con 6,2 GB de VRAM en 10 min). El solver del navegador da ~2000 MLUPS, pero el tope de memoria de Windows no le deja pasar de unos 20 M de celdas.
 
 **Límite real de memoria:** el tope de 2 GB por buffer de WebGPU no es el único. Windows limita la memoria de GPU que se puede comprometer y una asignación de varios GB puede fallar con `E_OUTOFMEMORY` aunque la GPU tenga memoria libre. La app debe sondear la asignación al elegir modo y bajar de resolución si falla.
 

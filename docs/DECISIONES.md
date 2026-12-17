@@ -2,6 +2,33 @@
 
 Una fila por decisión: qué se decidió y por qué. Las nuevas se añaden arriba.
 
+## 17 dic 2026 — M5 (motor CUDA y API local)
+
+| Decisión | Por qué |
+|---|---|
+| Fuerza acumulada con escala 1e-7 en CUDA | Con 1e-4 (la del navegador, limitada por su acumulador `i32`) el truncamiento por hilo sesga el Cd ~0,9 % a la baja: la misma ejecución da 1,174 con 1e-4, 1,184 con 1e-5 y 1,185 con 1e-7 |
+| API sobre Starlette, no FastAPI | El FastAPI instalado (0.111.0) es incompatible con el Starlette instalado (1.3.1): `FastAPI()` revienta con `Router.__init__() got an unexpected keyword argument 'on_startup'`. Starlette es la capa de debajo y ya estaba instalado |
+| `status.json` y las salidas viven en `<trabajo>/out/` | Es el directorio `--out` que recibe el motor; la API no mueve ficheros |
+| El 409 se decide por el proceso vivo, no por `status.json` | Si el motor muere sin escribir `failed`, un `status.json` en `running` bloquearía todos los trabajos nuevos |
+| Los snapshots se escriben en el sitio, sin fichero temporal | Un renombrado falla en Windows si el lector tiene el fichero abierto. El lector valida el tamaño y reintenta |
+| El nombre de la GPU lo pide la API al motor (`--gpu`) una vez | Así `/api/health` informa de la GPU sin que nadie tenga que mantener `backend/gpu.txt` |
+| El motor CUDA no se toca desde el navegador | El solver WGSL queda como preview; el producto en CUDA es el camino principal |
+| Smagorinsky opcional en el motor CUDA (`smagorinsky_cs`) | A los Reynolds de un coche (10⁵-10⁷) el BGK puro no es estable: τ₀ cae a 0,5. Sin LES no hay modo de viento real |
+| Túnel del producto: 2,2 × largo, 5 × ancho, 2,5 × alto | El bloqueo infla el Cd, y con cuerpos romos y estela grande (un coche) mucho más que con una esfera. Medido con la esfera a D = 32: 1,179 con 6 D de ancho, 1,170 con 10 D y 1,170 con 14 D. El túnel de 10 × 3,2 × 1,6 m que se había supuesto daba un bloqueo del 55 % para un coche |
+| Modos por número de celdas (3 / 15 / 45 M), no por vóxel fijo | El vóxel que cabe depende del tamaño del modelo: un rascacielos y un cono no pueden usar el mismo |
+| Paquetes de M2 (visor) y M3 (importación) en subagentes de NVIDIA, con Nemotron 3.5 Super | Lo pidió el usuario el 17 dic 2026. Cada subagente lleva su paquete de principio a fin (revisar, terminar, validar, informar) y la integración y los commits siguen aquí |
+| El motor resta el término estático de la fuerza (presión ambiente) | Con un sólido cortado por el suelo, como un coche, la suma de enlaces incluye el empuje de la presión ambiente sobre la superficie que falta: salía un Cl de −80 en vez de un valor de orden 1. Para un sólido cerrado el término es exactamente cero, así que la validación no cambia |
+| Viento por τ₀ (0,56 / 0,52 / 0,505), no por Reynolds objetivo | El Reynolds que se puede simular lo limita la rejilla: con τ₀ = 0,5005 el campo de presiones se llena de ruido (ρ entre 0,83 y 1,17 con un coche a 6 cm de vóxel). Cada modo fija τ₀ y la interfaz muestra el Reynolds efectivo |
+| Nariz del modelo a 0,8 × su largo de la entrada | Con la esfera a D = 32, el Cd baja de 1,179 a 1,150 al pasar el centro de 2,5 D a 6 D de la entrada |
+
+## 17 dic 2026 — prioridad CUDA
+
+| Decisión | Por qué |
+|---|---|
+| El producto en CUDA pasa a ser el camino principal | El navegador tiene techo de memoria (D=40 ya roza el límite y en headless falló con `E_OUTOFMEMORY`) y el error de escalón solo baja con resolución |
+| El solver del navegador se queda como preview, sin más funciones | Ya está validado con tres casos y cubre rápido y estándar para quien no tenga CUDA |
+| API local en Python con uvicorn | Ya está instalado; menos código que un servidor a mano. Se descartó FastAPI por incompatibilidad de versiones (ver M5) |
+
 ## 17 dic 2026 — M1 (reducción de error)
 
 | Decisión | Por qué |

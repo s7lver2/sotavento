@@ -8,7 +8,7 @@ const out = document.getElementById('out')!
 // ?cavity=0 (omitir la cavidad), ?wall=interpolated (rebote interpolado), ?re=10 (Reynolds),
 // ?nx=&ny=&nz= (tamaño del túnel en celdas), ?u= (velocidad de entrada) y ?ft= (tiempos de paso).
 const q = new URLSearchParams(location.search)
-const d = Number(q.get('d') ?? 40)
+const d = Number(q.get('d') ?? 24)
 const re = Number(q.get('re') ?? 100)
 const nx = Number(q.get('nx') ?? 9 * d)
 const ny = Number(q.get('ny') ?? 6 * d)

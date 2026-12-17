@@ -10,6 +10,7 @@ dist/
 # python
 __pycache__/
 *.pyc
+/backend/jobs/
 
 # nativo
 build/

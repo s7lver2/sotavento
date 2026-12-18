@@ -649,7 +649,7 @@ export class Viewer {
       gl.depthMask(true)
     }
 
-    // Translúcido, de atrás hacia delante: suelo, aristas, humo de detrás del plano, plano, humo de delante.
+   // Translúcido, de atrás hacia delante: suelo, aristas, humo de detrás del plano, plano, humo de delante.
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     gl.depthMask(false)
@@ -667,6 +667,9 @@ export class Viewer {
       gl.bindVertexArray(this.floor.vao)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     }
+    // Restablecer estado de WebGL después del suelo
+    gl.disable(gl.BLEND)
+    gl.depthMask(true)
     {
       const p = this.programs.edge
       p.use()

@@ -34,15 +34,6 @@ import { Viewer, type FieldKind, type RakeConfig, type SmokeMode } from './viewe
 type Phase = 'idle' | 'voxelizing' | 'running' | 'done' | 'error'
 type Axis = 0 | 1 | 2
 
-interface Comparison {
-  jobA: Job | null
-  jobB: Job | null
-  cdA: number | null
-  cdB: number | null
-  cdDiff: number | null
-  note: string
-}
-
 interface Source {
   name: string
   mesh: Mesh
@@ -106,148 +97,143 @@ function translate(mesh: Mesh, p: Plan): Mesh {
   return { positions, indices: mesh.indices }
 }
 
-function Sparkline({ rows, area }: { rows: ForceRow[]; area: number }) {
-  const pts: [number, number][] = []
-  let prev = 0
-  for (const r of rows) {
-    const every = r.step - prev
-    prev = r.step
-    if (every > 0) pts.push([r.step, r.fx / every / (0.5 * U_LATTICE * U_LATTICE * area)])
-  }
-  if (pts.length < 2) return null
-  const xs = pts.map((q) => q[0])
-  const ys = pts.map((q) => q[1])
-  const x0 = Math.min(...xs)
-  const x1 = Math.max(...xs)
-  const y0 = Math.min(...ys)
-  const y1 = Math.max(...ys)
-  const sx = (x: number) => ((x - x0) / (x1 - x0 || 1)) * 280
-  const sy = (y: number) => 60 - ((y - y0) / (y1 - y0 || 1)) * 56
-  return (
-    <>
-      <svg viewBox="0 0 280 64" preserveAspectRatio="none" role="img" aria-label="Cd por intervalo de la simulación">
-        <polyline
-          points={pts.map(([x, y]) => `${sx(x)},${sy(y)}`).join(' ')}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1"
-          vectorEffect="non-scaling-stroke"
-        />
-      </svg>
-      <p className="note">
-        Cd por intervalo, de {y0.toFixed(3)} a {y1.toFixed(3)}
-      </p>
-    </>
-  )
-}
-
 /** Gráfico de convergencia de Cd: ejes, marcas, línea y lectura al pasar el cursor. */
 function CdChart({ rows, area }: { rows: ForceRow[]; area: number }) {
-  if (rows.length < 2) return null
-  const ref = 0.5 * U_LATTICE * U_LATTICE * area
-  const series: { step: number; cd: number }[] = []
-  let prev = 0
-  let sum = 0
-  let count = 0
-  for (const r of rows) {
-    const every = r.step - prev
-    prev = r.step
-    if (every > 0) {
-      const cd = r.fx / every / ref
-      series.push({ step: r.step, cd })
-      sum += cd
-      count++
+  const box = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(280)
+  const [hoverStep, setHoverStep] = useState<number | null>(null)
+
+  const { series, mean } = useMemo(() => {
+    const ref = 0.5 * U_LATTICE * U_LATTICE * area
+    const out: { step: number; cd: number }[] = []
+    let prev = 0
+    for (const r of rows) {
+      const every = r.step - prev
+      prev = r.step
+      if (every > 0) out.push({ step: r.step, cd: r.fx / every / ref })
     }
-  }
-  const xs = series.map((s) => s.step)
-  const ys = series.map((s) => s.cd)
-  const x0 = Math.min(...xs)
-  const x1 = Math.max(...xs)
-  const y0 = Math.min(...ys)
-  const y1 = Math.max(...ys)
-  const pad = (y1 - y0) * 0.15 || 0.05
-  const sy0 = y0 - pad
-  const sy1 = y1 + pad
-  const sx = (x: number) => ((x - x0) / (x1 - x0 || 1)) * 100
-  const sy = (y: number) => 100 - ((y - sy0) / (sy1 - sy0 || 1)) * 100
-  const mean = count ? sum / count : 0
-  const [hover, setHover] = useState<{ step: number; cd: number } | null>(null)
+    const m = out.length ? out.reduce((a, s) => a + s.cd, 0) / out.length : 0
+    return { series: out, mean: m }
+  }, [rows, area])
 
-  const nearest = useCallback(
-    (x: number) => {
-      let best: { step: number; cd: number } | null = null
-      let bestD = Infinity
-      for (const s of series) {
-        const d = Math.abs(sx(s.step) - x)
-        if (d < bestD) {
-          bestD = d
-          best = s
-        }
+  const hasChart = series.length >= 2
+  useEffect(() => {
+    if (!hasChart) return
+    const el = box.current
+    if (!el) return
+    const measure = () => setWidth(Math.max(140, el.clientWidth))
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [hasChart])
+
+  if (!hasChart) return null
+
+  const H = 110
+  const padL = 36
+  const padR = 8
+  const padT = 10
+  const padB = 20
+  const x0 = series[0].step
+  const x1 = series[series.length - 1].step
+  const yMin = Math.min(...series.map((s) => s.cd))
+  const yMax = Math.max(...series.map((s) => s.cd))
+  const yPad = (yMax - yMin) * 0.15 || 0.05
+  const sy0 = yMin - yPad
+  const sy1 = yMax + yPad
+  const sx = (x: number) => padL + ((x - x0) / (x1 - x0 || 1)) * (width - padL - padR)
+  const sy = (y: number) => H - padB - ((y - sy0) / (sy1 - sy0 || 1)) * (H - padB - padT)
+  const yMid = (sy0 + sy1) / 2
+  const xMarks = [x0, (x0 + x1) / 2, x1]
+  const yMarks = [sy1, yMid, sy0]
+  const hover = hoverStep === null ? null : series.find((s) => s.step === hoverStep) ?? null
+
+  const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    const x = e.clientX - rect.left
+    let best = series[0]
+    let bestD = Infinity
+    for (const s of series) {
+      const d = Math.abs(sx(s.step) - x)
+      if (d < bestD) {
+        bestD = d
+        best = s
       }
-      return best
-    },
-    [series, sx]
-  )
-
-  const marks = [x0, (x0 + x1) / 2, x1].map((v) => Math.round(v))
-  const yMarks = [sy0, (sy0 + sy1) / 2, sy1].map((v) => Number(v.toFixed(3)))
+    }
+    setHoverStep(best.step)
+  }
 
   return (
     <div className="chart-wrap">
       <div className="chart-label">Convergencia de Cd por intervalo</div>
-      <div className="chart" onMouseMove={(e) => setHover(nearest(e.currentTarget.getBoundingClientRect().left + e.nativeEvent.offsetX))} onMouseLeave={() => setHover(null)}>
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+      <div className="chart" ref={box}>
+        <svg
+          width={width}
+          height={H}
+          viewBox={`0 0 ${width} ${H}`}
+          role="img"
+          aria-label={`Convergencia de Cd: media ${es(mean, 3)} en ${series.length} intervalos`}
+          onPointerMove={onMove}
+          onPointerLeave={() => setHoverStep(null)}
+        >
           <defs>
             <clipPath id="plot">
-              <rect x="6" y="6" width="88" height="84" />
+              <rect x={padL} y={padT} width={width - padL - padR} height={H - padT - padB} />
             </clipPath>
           </defs>
-          {/* grid */}
-          {[6, 50, 94].forEach === undefined && null}
-          <line x1="6" x2="94" y1={sy(sy0)} y2={sy(sy0)} className="axis" />
-          <line x1="6" x2="94" y1={sy((sy0 + sy1) / 2)} y2={sy((sy0 + sy1) / 2)} className="gridline" />
-          <line x1="6" x2="94" y1={sy(sy1)} y2={sy(sy1)} className="axis" />
-          <line x1={sx(x0)} y1="6" x2={sx(x0)} y2="90" className="axis" />
-          <line x1={sx((x0 + x1) / 2)} y1="6" x2={sx((x0 + x1) / 2)} y2="90" className="gridline" />
-          <line x1={sx(x1)} y1="6" x2={sx(x1)} y2="90" className="axis" />
-          {/* line */}
+          {yMarks.map((v, i) => (
+            <line key={`h${i}`} x1={padL} x2={width - padR} y1={sy(v)} y2={sy(v)} className={i === 1 ? 'gridline' : 'axis'} />
+          ))}
+          {xMarks.map((v, i) => (
+            <line key={`v${i}`} x1={sx(v)} x2={sx(v)} y1={padT} y2={H - padB} className={i === 1 ? 'gridline' : 'axis'} />
+          ))}
           <polyline
+            clipPath="url(#plot)"
             points={series.map((s) => `${sx(s.step)},${sy(s.cd)}`).join(' ')}
             className="line"
           />
-          {/* hover */}
           {hover && (
             <>
-              <line x1={sx(hover.step)} y1="6" x2={sx(hover.step)} y2="90" className="hover" />
-              <circle cx={sx(hover.step)} cy={sy(hover.cd)} r="2.6" className="dot" />
-              <line x1={sx(hover.step)} y1={sy(hover.cd)} x2={sx(hover.step)} y2={sy(hover.cd)} stroke={hover.cd > mean ? 'var(--ok)' : 'var(--live)'} strokeWidth="1.5" strokeDasharray="2 2" fill="none" vectorEffect="non-scaling-stroke" />
+              <line x1={sx(hover.step)} x2={sx(hover.step)} y1={padT} y2={H - padB} className="hover" style={{ opacity: 1 }} />
+              <circle cx={sx(hover.step)} cy={sy(hover.cd)} r="3" className="dot" style={{ opacity: 1 }} />
             </>
           )}
-          {/* axis labels */}
-          <text x={6} y={sy(sy0) + 3} textAnchor="start">{yMarks[0].toFixed(3)}</text>
-          <text x={6} y={sy((sy0 + sy1) / 2) + 3} textAnchor="start">{yMarks[1].toFixed(3)}</text>
-          <text x={6} y={sy(sy1) + 3} textAnchor="start">{yMarks[2].toFixed(3)}</text>
-          <text x={sx(x0)} y="97" textAnchor="middle">{marks[0]}</text>
-          <text x={sx((x0 + x1) / 2)} y="97" textAnchor="middle">{marks[1]}</text>
-          <text x={sx(x1)} y="97" textAnchor="middle">{marks[2]}</text>
+          {yMarks.map((v, i) => (
+            <text key={`yl${i}`} x={padL - 6} y={sy(v)} textAnchor="end" dominantBaseline="middle">
+              {es(v, 3)}
+            </text>
+          ))}
+          {xMarks.map((v, i) => (
+            <text key={`xl${i}`} x={sx(v)} y={H - 5} textAnchor="middle">
+              {Math.round(v)}
+            </text>
+          ))}
         </svg>
         {hover && (
-          <div className="tip" style={{ left: `${sx(hover.step)}%`, top: `${sy(hover.cd)}%` }}>
-            paso {hover.step} · Cd {hover.cd.toFixed(3)}{hover.cd > mean ? ' · sobre la media' : hover.cd < mean ? ' · bajo la media' : ''}
+          <div
+            className="tip"
+            style={{
+              left: `${Math.min(Math.max(sx(hover.step), 64), Math.max(64, width - 64))}px`,
+              top: `${sy(hover.cd)}px`,
+              opacity: 1,
+            }}
+          >
+            paso {hover.step} · Cd {es(hover.cd, 3)}
           </div>
         )}
       </div>
       <p className="result-note">
-        Media sobre {count} intervalos: Cd {mean.toFixed(3)}
+        Media sobre {series.length} intervalos: Cd {es(mean, 3)}
       </p>
     </div>
   )
 }
 
 /** Panel plegable. `details`/`summary` es nativo, accesible por teclado y no anima bajo reduced motion. */
-function Collapsible({ title, open = true, children }: { title: string; open?: boolean; children: React.ReactNode }) {
+function Collapsible({ title, open = false, id, children }: { title: string; open?: boolean; id?: string; children: React.ReactNode }) {
   return (
-    <details open={open} className="collapsible">
+    <details open={open} className="collapsible" id={id}>
       <summary className="collapsible-summary">
         <h2>{title}</h2>
       </summary>
@@ -294,14 +280,6 @@ export default function App() {
   const [symmetry, setSymmetry] = useState(true)
   const [symmetric, setSymmetric] = useState<boolean | null>(null)
   const [storage, setStorage] = useState<0 | 1>(0)
-  const [comparison, setComparison] = useState<Comparison>({
-    jobA: null,
-    jobB: null,
-    cdA: null,
-    cdB: null,
-    cdDiff: null,
-    note: ''
-  })
   const [field, setField] = useState<FieldKind>('speed')
   const [slice, setSlice] = useState<number | null>(0.5)
   const [sliceAxis, setSliceAxis] = useState<0 | 1 | 2>(1)
@@ -390,6 +368,15 @@ export default function App() {
   useEffect(() => {
     viewer.current?.setSmoke(smoke, rakes)
   }, [smoke, rakes])
+
+  /** Al terminar, el rail se desplaza hasta el gráfico de convergencia. */
+  useEffect(() => {
+    if (phase !== 'done') return
+    const el = document.getElementById('resultado')
+    if (!el) return
+    const quiet = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({ block: 'nearest', behavior: quiet ? 'auto' : 'smooth' })
+  }, [phase])
 
   useEffect(() => {
     if (phase !== 'running' || !job) return
@@ -594,11 +581,21 @@ export default function App() {
   return (
     <div className={`app phase-${phase}`}>
       <header>
-        <span className="brand">Sotavento</span>
+        <div className="brand-block">
+          <span className="brand">Sotavento</span>
+          <span className="brand-tag">túnel de viento · LBM</span>
+        </div>
         <span className="meta">
-          <i className={phase === 'running' ? 'dot on' : 'dot'} aria-hidden="true" />
-          {gpu || 'motor local no disponible'}
-          {vramFree !== null && vramTotal !== null ? ` · ${es(vramFree / 2 ** 30, 1)} GB libre de ${es(vramTotal / 2 ** 30, 1)} GB` : ''}
+          <i
+            className={`dot${phase === 'running' ? ' on' : phase === 'done' ? ' done' : phase === 'error' ? ' err' : ''}`}
+            aria-hidden="true"
+          />
+          <span className="meta-text">{gpu || 'motor local no disponible'}</span>
+          {vramFree !== null && vramTotal !== null && (
+            <span className="meta-vram">
+              · {es(vramFree / 2 ** 30, 1)} GB libre de {es(vramTotal / 2 ** 30, 1)} GB
+            </span>
+          )}
         </span>
       </header>
 
@@ -621,7 +618,7 @@ export default function App() {
           </select>
           <label className="link">
             Subir STL, OBJ o GLB
-            <input type="file" accept=".stl,.obj,.glb" onChange={(e) => void onFile(e)} hidden />
+            <input type="file" className="sr-only" accept=".stl,.obj,.glb" onChange={(e) => void onFile(e)} />
           </label>
           {source && !source.catalog && (
             <div className="grid3">
@@ -660,22 +657,22 @@ export default function App() {
           )}
           {entry && source?.catalog && (
             <div className="attribution">
-              <p className="note">Autor: {entry.author}</p>
-              <p className="note">Licencia: {entry.license}</p>
+              <p className="note">
+                {entry.author} · {entry.license}
+              </p>
               <a
                 href={entry.source}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="source-link"
-                aria-label="Ver la fuente del modelo {entry.name}"
               >
-                Fuente: {entry.source}
+                Ver fuente original ↗
               </a>
             </div>
           )}
         </Collapsible>
 
-        <Collapsible title="Calidad">
+        <Collapsible title="Calidad" open>
           <div className="seg">
             {(Object.keys(QUALITY) as Quality[]).map((q) => {
               const cabe = setup?.size ? plan(setup.size, q, symmetry).gigabytes * 2 ** 30 <= (vramFree ?? Infinity) : true
@@ -693,36 +690,34 @@ export default function App() {
               )
             })}
           </div>
-          <div className="row">
+          {setup && (Object.keys(QUALITY) as Quality[]).some((q) => plan(setup.size, q, symmetry).gigabytes * 2 ** 30 > (vramFree ?? Infinity)) && (
+            <p className="note">Los modos atenuados no caben en la VRAM libre de la GPU.</p>
+          )}
+          <label className="row check-row">
             <input
               type="checkbox"
               checked={symmetry && symmetric !== false}
               onChange={() => setSymmetry(!symmetry)}
               disabled={symmetric === false}
             />
+            <span>
+              Simetría del modelo <span className="hint">· mitad de tiempo y memoria</span>
+              {symmetric === false && <span className="hint"> · no disponible para este modelo</span>}
+            </span>
+          </label>
+          <div className="choice-list" role="radiogroup" aria-label="Precisión numérica">
+            <span className="field-label">Precisión numérica</span>
             <label>
-              Simetría del modelo (la mitad de tiempo y memoria)
-              {symmetric === false ? ' · no disponible para este modelo' : ''}
-            </label>
-          </div>
-          <div className="row">
-            <label>
-              <input
-                type="radio"
-                value={0}
-                checked={storage === 0}
-                onChange={() => setStorage(0)}
-              /> {' '}
-              float32 (VRAM completa, Cd error ≤ 8.7 %)
+              <input type="radio" name="storage" value={0} checked={storage === 0} onChange={() => setStorage(0)} />
+              <span>
+                float32 <span className="hint">· VRAM completa · error Cd ≤ 8,7 %</span>
+              </span>
             </label>
             <label>
-              <input
-                type="radio"
-                value={1}
-                checked={storage === 1}
-                onChange={() => setStorage(1)}
-              /> {' '}
-              half (mitad VRAM, ~4-5% Cd más alto)
+              <input type="radio" name="storage" value={1} checked={storage === 1} onChange={() => setStorage(1)} />
+              <span>
+                half <span className="hint">· mitad de VRAM · Cd ~4–5 % más alto</span>
+              </span>
             </label>
           </div>
           {p && (
@@ -739,7 +734,7 @@ export default function App() {
           )}
         </Collapsible>
 
-        <Collapsible title="Viento">
+        <Collapsible title="Viento" open>
           <div className="seg">
             {(Object.keys(WIND) as Wind[]).map((w) => (
               <button key={w} aria-pressed={wind === w} onClick={() => setWind(w)}>
@@ -752,7 +747,7 @@ export default function App() {
           </p>
         </Collapsible>
 
-        <Collapsible title="Vista">
+        <Collapsible title="Vista" open>
           <div className="seg">
             {FIELDS.map(([k, label]) => (
               <button key={k} aria-pressed={field === k} onClick={() => setField(k)}>
@@ -827,7 +822,7 @@ export default function App() {
               <input type="range" min={0} max={1} step={0.01} value={slice} onChange={(e) => setSlice(Number(e.target.value))} aria-label="Posición del plano" />
             </>
           )}
-          <div className="seg">
+          <div className="actions">
             <button className="ghost" onClick={reframe} aria-label="Encuadrar el modelo en el visor">
               Encuadrar
             </button>
@@ -845,14 +840,14 @@ export default function App() {
               coche, la carrocería). El visor pinta con el material cuando desactivas el modo presión.
               Los materiales se guardan con el modelo y se recuperan al volver a elegirlo.
             </p>
-            <div className="mat-toggle">
+            <label className="mat-toggle">
               <input
                 type="checkbox"
                 checked={surfaceMode === 'material'}
                 onChange={() => setSurfaceMode(surfaceMode === 'pressure' ? 'material' : 'pressure')}
               />
-              <span>Color de la superficie: Material</span>
-            </div>
+              <span>Pintar con materiales <span className="hint">· si no, colormap de presión</span></span>
+            </label>
             <div className="mat-list">
               {Array.from({ length: parts.count }, (_, i) => i).map((partId) => {
                 const mat = materialFor(partId)
@@ -934,6 +929,7 @@ export default function App() {
           <button className="go" onClick={() => void simulate()} disabled={!setup || busy}>
             {phase === 'running' ? 'Simulando' : phase === 'voxelizing' ? 'Voxelizando' : 'Simular'}
           </button>
+          {!setup && !error && <p className="note">Elige un modelo para poder simular.</p>}
           {phase === 'running' && (
             <button className="ghost" onClick={() => void stop()} aria-label="Cancelar la simulación en curso">
               Cancelar
@@ -941,32 +937,43 @@ export default function App() {
           )}
           {phase === 'voxelizing' && (
             <div className="bar-wrap">
-              <div className="bar">
+              <div
+                className="bar"
+                role="progressbar"
+                aria-label="Progreso de voxelización"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(progress * 100)}
+              >
                 <div className="bar-fill" style={{ width: `${Math.round(progress * 100)}%` }} />
-                <div className="bar-life" style={{ width: `${Math.min(100, Math.round(progress * 100) + 8)}%` }} />
               </div>
               <p className="bar-label">Voxelizando… {Math.round(progress * 100)} %</p>
             </div>
           )}
           {status && phase !== 'idle' && (
             <div className="bar-wrap">
-              <div className="bar">
+              <div
+                className="bar"
+                role="progressbar"
+                aria-label="Progreso de la simulación"
+                aria-valuemin={0}
+                aria-valuemax={Math.max(1, status.steps)}
+                aria-valuenow={status.step}
+              >
                 <div className="bar-fill" style={{ width: `${(100 * status.step) / Math.max(1, status.steps)}%` }} />
-                <div className="bar-life" style={{ width: `${Math.min(100, Math.round((100 * status.step) / Math.max(1, status.steps))) + 8}%` }} />
               </div>
               <p className="bar-label">Paso {status.step} de {status.steps} · {Math.round(status.mlups)} MLUPS · ETA: {eta ? formatDuration(eta) : '—'}</p>
             </div>
           )}
-          {error && <p className="error">{error}</p>}
+          {error && <p className="error" role="alert">{error}</p>}
         </section>
 
         {result && job && (
-          <Collapsible title="Resultado" open>
-            <Sparkline rows={rows} area={job.area} />
+          <Collapsible title="Resultado" open id="resultado">
             <CdChart rows={rows} area={job.area} />
             {cv && (
               <p className="result-note">
-                Convergencia: {cv.stable ? 'estable' : 'estabilizándose'} · Cd {cv.cd.toFixed(3)} · variación ±{cv.variation.toFixed(3)} en los últimos intervalos
+                Convergencia: {cv.stable ? 'estable' : 'estabilizándose'} · Cd {es(cv.cd, 3)} · variación ±{es(cv.variation, 3)} en los últimos intervalos
               </p>
             )}
             <p className="result-note">{phase === 'done' ? 'Media del último tramo de la simulación.' : 'Media provisional: el flujo aún se está desarrollando.'}</p>
@@ -982,20 +989,25 @@ export default function App() {
             {surfaceMode === 'pressure' ? 'presión' : 'material'}
           </div>
         )}
-        {!source && <div className="empty">Elige un modelo</div>}
+        {!source && (
+          <div className="empty">
+            <p className="empty-title">Elige un modelo</p>
+            <p className="empty-note">Del catálogo o sube un STL, OBJ o GLB en el panel «Modelo».</p>
+          </div>
+        )}
         {result && (
           <div className="hud">
             <div className="metric">
               <span className="k">Cd</span>
-              <span className="v">{Number.isFinite(result.cd) ? result.cd.toFixed(3) : '—'}</span>
+              <span className="v">{Number.isFinite(result.cd) ? es(result.cd, 3) : '—'}</span>
             </div>
             <div className="metric">
               <span className="k">Cl</span>
-              <span className="v">{Number.isFinite(result.cl) ? result.cl.toFixed(3) : '—'}</span>
+              <span className="v">{Number.isFinite(result.cl) ? es(result.cl, 3) : '—'}</span>
             </div>
           </div>
         )}
-        {slice !== null && (
+        {slice !== null && result && (
           <div className="legend">
             <div className="legend-title">{field === 'pressure' ? 'Presión (Cp)' : field === 'speed' ? 'Velocidad (u/u_in)' : 'Vorticidad |∇×u|'}</div>
             <div className="ramp" style={{ background: cssGradient(field) }} />
@@ -1005,8 +1017,8 @@ export default function App() {
               ))}
             </div>
             <div className="ends">
-              <span>{RANGE[field][0].toFixed(2)}</span>
-              <span>{RANGE[field][1].toFixed(2)}</span>
+              <span>{es(RANGE[field][0], 2)}</span>
+              <span>{es(RANGE[field][1], 2)}</span>
             </div>
           </div>
         )}

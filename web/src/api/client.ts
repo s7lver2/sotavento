@@ -94,11 +94,13 @@ export const api = {
   },
 
   async cancel(id: string): Promise<void> {
-    await fetch(`${BASE}/api/jobs/${id}`, { method: 'DELETE' })
+    const r = await fetch(`${BASE}/api/jobs/${encodeURIComponent(id)}`, { method: 'DELETE' })
+    if (!r.ok && r.status !== 404) throw new Error(`DELETE /api/jobs/${id}: ${r.status} ${await r.text()}`)
   },
 }
 
 export function parseSnapshot(buf: ArrayBuffer): Snapshot {
+  if (buf.byteLength < 24) throw new Error(`snapshot no válido: ${buf.byteLength} bytes`)
   const head = new DataView(buf, 0, 24)
   const magic = String.fromCharCode(head.getUint8(0), head.getUint8(1), head.getUint8(2), head.getUint8(3))
   const version = head.getUint32(4, true)
@@ -107,7 +109,7 @@ export function parseSnapshot(buf: ArrayBuffer): Snapshot {
   const nz = head.getUint32(16, true)
   const step = head.getUint32(20, true)
   const n = nx * ny * nz
-  if (magic !== 'STVN' || version !== 1 || buf.byteLength !== 24 + 16 * n) {
+  if (magic !== 'STVN' || version !== 1 || buf.byteLength !== 24 + 16 * n || !Number.isSafeInteger(n) || n <= 0) {
     throw new Error(`snapshot no válido: ${magic} v${version}, ${buf.byteLength} bytes para ${nx}x${ny}x${nz}`)
   }
   const all = new Float32Array(buf, 24, 4 * n)

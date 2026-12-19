@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   api,
   buildCase,
@@ -26,7 +26,7 @@ import {
   type Quality,
   type Wind,
 } from './sim'
-import { isSymmetric, mirrorMaterial, mirrorSnapshot, plan as symPlan, shiftY } from './symmetry'
+import { isSymmetric, mirrorMaterial, mirrorSnapshot, plan as symPlan } from './symmetry'
 import { cssGradient } from './viewer/colormaps'
 import { MATERIAL_PRESETS, type SurfaceMaterial, materialOf } from './viewer/materials'
 import { Viewer, type FieldKind, type RakeConfig, type SmokeMode } from './viewer/viewer'
@@ -263,6 +263,10 @@ function convergence(rows: ForceRow[], area: number): { cd: number; variation: n
 export default function App() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const viewer = useRef<Viewer | null>(null)
+  /** Generación de la simulación en curso: invalida respuestas de una ejecución cancelada. */
+  const runToken = useRef(0)
+  const voxelAbort = useRef<AbortController | null>(null)
+  const [glError, setGlError] = useState('')
   const [catalog, setCatalog] = useState<CatalogEntry[]>([])
   const [entryId, setEntryId] = useState('')
   const [source, setSource] = useState<Source | null>(null)
@@ -306,7 +310,16 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    const v = new Viewer(canvas.current!)
+    const cv = canvas.current
+    if (!cv) return
+    let v: Viewer
+    try {
+      v = new Viewer(cv)
+    } catch (e) {
+      // Sin WebGL2 o con un shader que no compila: aviso en el lienzo en vez de tumbar la app.
+      setGlError(e instanceof Error ? e.message : String(e))
+      return
+    }
     viewer.current = v
     let raf = 0
     let last = performance.now()
@@ -383,13 +396,15 @@ export default function App() {
     let alive = true
     let snapping = false
     const apply = (snap: Snapshot) => {
+      // Rejilla completa derivada del trabajo en curso, no del plan actual de la UI: si cambia la
+      // calidad, el campo se sigue pintando con la rejilla con la que se simuló.
+      const grid = job.sym ? { ...job.grid, ny: job.grid.ny * 2 } : job.grid
       let s = snap
       let mat = job.material
-      let grid = setup!.plan.grid
       if (job.sym) {
+        // job.grid es la media rejilla con la que se voxelizó; el visor espera la completa.
         s = mirrorSnapshot(snap)
-        mat = mirrorMaterial(job.material, setup!.plan.grid)
-        grid = setup!.plan.grid
+        mat = mirrorMaterial(job.material, job.grid)
       }
       viewer.current?.setField(s, { grid, material: mat, u: U_LATTICE })
     }
@@ -404,9 +419,12 @@ export default function App() {
           return
         }
         if (st.state === 'done') {
-          setRows(await api.forces(job.id))
+          const rows = await api.forces(job.id)
+          if (!alive) return
+          setRows(rows)
           try {
-            apply(await api.snapshot(job.id, 'final'))
+            const snap = await api.snapshot(job.id, 'final')
+            if (alive) apply(snap)
           } catch {
             // Sin snapshot final: se queda con el último en vivo.
           }
@@ -416,7 +434,8 @@ export default function App() {
         if (!snapping && st.step >= job.every) {
           snapping = true
           try {
-            apply(await api.snapshot(job.id, 'live'))
+            const snap = await api.snapshot(job.id, 'live')
+            if (alive) apply(snap)
           } catch {
             // El motor lo está reescribiendo: se reintenta en el siguiente ciclo.
           } finally {
@@ -446,17 +465,29 @@ export default function App() {
   }, [phase, job])
 
   async function stop() {
-    if (job && phase === 'running') await api.cancel(job.id)
+    runToken.current++
+    voxelAbort.current?.abort()
+    voxelAbort.current = null
+    const id = job && phase === 'running' ? job.id : null
+    setJob(null)
     setStatus(null)
     setRows([])
+    setProgress(0)
     setPhase('idle')
+    if (id) {
+      try {
+        await api.cancel(id)
+      } catch {
+        // El trabajo pudo terminar o el backend no responde: la UI vuelve a idle igualmente.
+      }
+    }
   }
 
   async function pick(id: string) {
-    await stop()
-    setError('')
     const entry = catalog.find((e) => e.id === id)
     if (!entry) return
+    await stop()
+    setError('')
     try {
       setSource({ name: entry.name, mesh: await loadModel(entry), length: entry.length, up: 2, nose: 0, catalog: true })
       setEntryId(id)
@@ -494,18 +525,24 @@ export default function App() {
 
   async function simulate() {
     if (!setup) return
+    const token = ++runToken.current
+    voxelAbort.current?.abort()
+    const abort = new AbortController()
+    voxelAbort.current = abort
     setError('')
+    setJob(null)
     setRows([])
     setStatus(null)
     setProgress(0)
     setPhase('voxelizing')
     try {
       const p = setup.plan
-      const sym = Boolean(p.halfGrid)
+      // Con simetría, la mitad voxelizada ya da la fuerza de esa mitad y `frontal` es su área frontal
+      // (la mitad de la completa): Cd = F_mitad / (q · A_mitad) coincide con el del cuerpo entero.
+      // No se dobla el área: eso daría la mitad de Cd (comprobado: 0,50 frente a 1,04).
       const grid = p.halfGrid ?? p.grid
-      let mesh = setup.placed
-      if (sym) mesh = shiftY(mesh, -p.tunnel.width / 2)
-      const voxels = await voxelizeInWorker(mesh, grid, setProgress)
+      const voxels = await voxelizeInWorker(setup.placed, grid, setProgress, abort.signal)
+      if (token !== runToken.current) return
       const frontal = voxels.frontalArea / (grid.voxel * grid.voxel)
       const { text, files } = buildCase({
         grid,
@@ -522,11 +559,20 @@ export default function App() {
         storage,
       })
       const id = await api.createJob(text, files)
-      setJob({ id, grid, material: voxels.material, area: sym ? frontal * 2 : frontal, every: p.every, sym })
+      if (token !== runToken.current) {
+        // Cancelaron mientras se creaba el trabajo: no se deja huérfano en el motor.
+        api.cancel(id).catch(() => {})
+        return
+      }
+      setJob({ id, grid, material: voxels.material, area: frontal, every: p.every, sym: Boolean(p.halfGrid) })
       setPhase('running')
     } catch (e) {
+      if (token !== runToken.current) return
+      if (e instanceof Error && e.name === 'AbortError') return
       setPhase('error')
       setError(memHint(e instanceof Error ? e.message : String(e)))
+    } finally {
+      if (voxelAbort.current === abort) voxelAbort.current = null
     }
   }
 
@@ -570,12 +616,10 @@ export default function App() {
   }
 
   function toggleFullscreen() {
-    if (!canvas.current) return
-    if (document.fullscreenElement) {
-      void document.exitFullscreen()
-    } else {
-      void canvas.current.requestFullscreen()
-    }
+    const el = canvas.current
+    if (!el) return
+    const req = document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen()
+    req.catch(() => {})
   }
 
   return (
@@ -629,12 +673,13 @@ export default function App() {
                   min={0.01}
                   step={0.1}
                   value={source.length}
+                  disabled={busy}
                   onChange={(e) => setSource({ ...source, length: Math.max(0.01, Number(e.target.value)) })}
                 />
               </label>
               <label>
                 Arriba
-                <select value={source.up} onChange={(e) => setSource({ ...source, up: Number(e.target.value) as Axis })}>
+                <select value={source.up} disabled={busy} onChange={(e) => setSource({ ...source, up: Number(e.target.value) as Axis })}>
                   {AXES.map((a, i) => (
                     <option key={a} value={i}>{a}</option>
                   ))}
@@ -642,7 +687,7 @@ export default function App() {
               </label>
               <label>
                 Nariz
-                <select value={source.nose} onChange={(e) => setSource({ ...source, nose: Number(e.target.value) as Axis })}>
+                <select value={source.nose} disabled={busy} onChange={(e) => setSource({ ...source, nose: Number(e.target.value) as Axis })}>
                   {AXES.map((a, i) => (
                     <option key={a} value={i}>{a}</option>
                   ))}
@@ -681,7 +726,7 @@ export default function App() {
                 <button
                   key={q}
                   aria-pressed={quality === q}
-                  disabled={!cabe}
+                  disabled={!cabe || busy}
                   onClick={() => setQuality(q)}
                   title={sobre}
                 >
@@ -698,15 +743,15 @@ export default function App() {
               type="checkbox"
               checked={symmetry && symmetric !== false}
               onChange={() => setSymmetry(!symmetry)}
-              disabled={symmetric === false}
+              disabled={symmetric === false || busy}
             />
             <span>
               Simetría del modelo <span className="hint">· mitad de tiempo y memoria</span>
               {symmetric === false && <span className="hint"> · no disponible para este modelo</span>}
             </span>
           </label>
-          <div className="choice-list" role="radiogroup" aria-label="Precisión numérica">
-            <span className="field-label">Precisión numérica</span>
+          <div className="choice-list" role="radiogroup" aria-labelledby="storage-label">
+            <span className="field-label" id="storage-label">Precisión numérica</span>
             <label>
               <input type="radio" name="storage" value={0} checked={storage === 0} onChange={() => setStorage(0)} />
               <span>
@@ -930,8 +975,12 @@ export default function App() {
             {phase === 'running' ? 'Simulando' : phase === 'voxelizing' ? 'Voxelizando' : 'Simular'}
           </button>
           {!setup && !error && <p className="note">Elige un modelo para poder simular.</p>}
-          {phase === 'running' && (
-            <button className="ghost" onClick={() => void stop()} aria-label="Cancelar la simulación en curso">
+          {(phase === 'running' || phase === 'voxelizing') && (
+            <button
+              className="ghost"
+              onClick={() => void stop()}
+              aria-label={phase === 'voxelizing' ? 'Cancelar la voxelización en curso' : 'Cancelar la simulación en curso'}
+            >
               Cancelar
             </button>
           )}
@@ -989,10 +1038,16 @@ export default function App() {
             {surfaceMode === 'pressure' ? 'presión' : 'material'}
           </div>
         )}
-        {!source && (
+        {!source && !glError && (
           <div className="empty">
             <p className="empty-title">Elige un modelo</p>
             <p className="empty-note">Del catálogo o sube un STL, OBJ o GLB en el panel «Modelo».</p>
+          </div>
+        )}
+        {glError && (
+          <div className="empty" role="alert">
+            <p className="empty-title">Visor no disponible</p>
+            <p className="empty-note">{glError}</p>
           </div>
         )}
         {result && (

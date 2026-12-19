@@ -594,8 +594,8 @@ export class Viewer {
       gl.uniform4fv(p.loc('uRect'), this.floorRect)
       gl.uniform2fv(p.loc('uGrid'), this.floorGrid)
       gl.uniform3fv(p.loc('uColor'), GRID)
-      // Desplazamiento de la rejilla con el flujo (cinta transportadora móvil).
-      if (!this.reducedMotion) this.floorShift += dt * 0.6
+      // Desplazamiento de la rejilla con el flujo (cinta transportadora móvil), acotado a un periodo.
+      if (!this.reducedMotion) this.floorShift = (this.floorShift + dt * 0.6) % this.floorGrid[0]
       gl.uniform1f(p.loc('uFloorShift'), this.floorShift)
       gl.uniform4fv(p.loc('uShadow'), shadow)
       gl.bindVertexArray(this.floor.vao)
@@ -714,10 +714,5 @@ export class Viewer {
     gl.uniform3fv(p.loc('uSolid'), SOLID)
     gl.bindVertexArray(this.plane.vao)
     gl.drawArrays(gl.TRIANGLE_FAN, 0, 4)
-  }
-
-  /** Aplica el fundido al valor alfa del humo. */
-  private smokeAlphaUniform(): number {
-    return this.smokeAlpha
   }
 }

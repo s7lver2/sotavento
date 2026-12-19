@@ -203,7 +203,7 @@ header {
   border-bottom: 1px solid var(--line);
 }
 
-.rail section:last-child {
+.rail > .sticky {
   border-bottom: 0;
   padding-bottom: 24px;
 }
@@ -746,11 +746,6 @@ option {
   transform: scale(0.97);
 }
 
-.ghost[disabled] {
-  color: var(--faint);
-  cursor: default;
-}
-
 .actions {
   display: flex;
   gap: 8px;
@@ -933,12 +928,6 @@ option {
   letter-spacing: -0.02em;
   color: var(--text);
 }
-
-.metric .v.changed {
-  color: var(--accent);
-}
-
-/* ── legend with marks ── */
 
 .legend {
   position: absolute;

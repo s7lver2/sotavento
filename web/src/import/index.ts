@@ -17,13 +17,29 @@ export function voxelizeInWorker(
   mesh: Mesh,
   grid: Grid,
   onProgress?: (f: number) => void,
+  signal?: AbortSignal,
 ): Promise<Voxels> {
   return new Promise<Voxels>((resolve, reject) => {
+    const aborted = () => {
+      const err = new Error('voxelización cancelada')
+      err.name = 'AbortError'
+      return err
+    }
+    if (signal?.aborted) {
+      reject(aborted())
+      return
+    }
     const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+    let settled = false
     const finish = (fn: () => void) => {
+      if (settled) return
+      settled = true
+      signal?.removeEventListener('abort', onAbort)
       worker.terminate()
       fn()
     }
+    const onAbort = () => finish(() => reject(aborted()))
+    signal?.addEventListener('abort', onAbort)
     worker.onmessage = (ev: MessageEvent) => {
       const msg = ev.data
       if (msg?.type === 'progress') onProgress?.(msg.value)

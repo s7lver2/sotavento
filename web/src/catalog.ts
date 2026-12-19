@@ -20,11 +20,15 @@ export async function loadCatalog(): Promise<CatalogEntry[]> {
 
 /** Formato SVMH: magic, versión u32 = 1, nº de vértices, nº de índices, posiciones float32, índices uint32. */
 export function parseMeshBin(buf: ArrayBuffer): Mesh {
-  const head = new DataView(buf)
+  if (buf.byteLength < 16) throw new Error('modelo de catálogo no válido')
+  const head = new DataView(buf, 0, 16)
   const magic = String.fromCharCode(head.getUint8(0), head.getUint8(1), head.getUint8(2), head.getUint8(3))
-  if (magic !== 'SVMH' || head.getUint32(4, true) !== 1) throw new Error('modelo de catálogo no válido')
   const nv = head.getUint32(8, true)
   const ni = head.getUint32(12, true)
+  const expected = 16 + nv * 12 + ni * 4
+  if (magic !== 'SVMH' || head.getUint32(4, true) !== 1 || buf.byteLength !== expected || ni % 3 !== 0) {
+    throw new Error('modelo de catálogo no válido')
+  }
   return {
     positions: new Float32Array(buf, 16, nv * 3),
     indices: new Uint32Array(buf, 16 + nv * 12, ni),

@@ -2,7 +2,7 @@
 // Con simetría se simula la mitad (y ∈ [0, W/2]) y se refleja el resultado.
 // El plano de simetría cae en una cara de celda para que la reflexión sea exacta.
 import type { Grid, Mesh } from './import/types'
-import { plan as basePlan, tunnelFor } from './sim'
+import { plan as basePlan } from './sim'
 
 export interface HalfGrid {
   nx: number
@@ -26,7 +26,8 @@ export interface SymPlan {
 
 /** Plan con simetría: grid completa (visor/colocación), halfGrid (simulación) y estimaciones de la media rejilla. */
 export function plan(size: { l: number; w: number; h: number }, quality: string, symmetry: boolean): SymPlan {
-  const base = basePlan(size, quality as any)
+  // `symmetry` fuerza ny par: el plano de simetría tiene que caer en una cara de celda.
+  const base = basePlan(size, quality as any, symmetry)
   const grid = base.grid
   if (!symmetry || grid.ny % 2 !== 0) {
     return { ...base, halfGrid: null }
@@ -42,29 +43,25 @@ export function plan(size: { l: number; w: number; h: number }, quality: string,
   }
 }
 
-/** Copia de la malla trasladada en dy (metros). La de entrada no se toca. */
-export function shiftY(mesh: Mesh, dy: number): Mesh {
-  const positions = new Float32Array(mesh.positions.length)
-  for (let i = 0; i < positions.length; i += 3) {
-    positions[i] = mesh.positions[i]
-    positions[i + 1] = mesh.positions[i + 1] + dy
-    positions[i + 2] = mesh.positions[i + 2]
-  }
-  return { positions, indices: new Uint32Array(mesh.indices) }
-}
-
 /** Comprobación barata de simetría: voxeliza en una rejilla gruesa (≈ 1,5 M celdas) y compara mitades. */
 export function isSymmetric(mesh: Mesh, grid: Grid): boolean {
   const target = 1.5e6
-  const voxel = Math.cbrt((grid.nx * grid.voxel * grid.ny * grid.voxel * grid.nz * grid.voxel) / target)
+  const L = grid.nx * grid.voxel
+  const W = grid.ny * grid.voxel
+  const H = grid.nz * grid.voxel
+  // La rejilla gruesa comparte el centro en y = W/2 con el túnel (ny par y ancho exacto W):
+  // si no, la comparación espejo desplaza media celda y da falso negativo.
+  let ny = Math.max(2, Math.ceil(W / Math.cbrt((L * W * H) / target)))
+  if (ny % 2 !== 0) ny++
+  const voxel = W / ny
   const coarse: Grid = {
-    nx: Math.max(2, Math.ceil((grid.nx * grid.voxel) / voxel)),
-    ny: Math.max(2, Math.ceil((grid.ny * grid.voxel) / voxel)),
-    nz: Math.max(2, Math.ceil((grid.nz * grid.voxel) / voxel)),
+    nx: Math.max(2, Math.ceil(L / voxel)),
+    ny,
+    nz: Math.max(2, Math.ceil(H / voxel)),
     voxel,
   }
   const vox = voxelize(mesh, coarse)
-  const { nx, ny, nz } = coarse
+  const { nx, nz } = coarse
   const mid = ny / 2
   let solid = 0
   let mismatch = 0
@@ -139,21 +136,25 @@ export function mirrorSnapshot(snapshot: SnapshotLike): SnapshotLike {
   const uy = new Float32Array(2 * n)
   const uz = new Float32Array(2 * n)
   for (let z = 0; z < nz; z++) {
-    const nyz = ny * z
+    // Lectura en la rejilla media (ny) y escritura en la completa (2·ny): índices distintos.
+    const inZ = ny * z
+    const outZ = 2 * ny * z
     for (let y = 0; y < ny; y++) {
-      const base = y + nyz
-      const mirr = (2 * ny - 1 - y) + nyz
+      const src = y + inZ
+      const dst = y + outZ
+      const mir = (2 * ny - 1 - y) + outZ
       for (let x = 0; x < nx; x++) {
-        const s = x + nx * base
-        const d = x + nx * mirr
-        rho[s] = snapshot.rho[s]
-        ux[s] = snapshot.ux[s]
-        uy[s] = snapshot.uy[s]
-        uz[s] = snapshot.uz[s]
+        const s = x + nx * src
+        const d = x + nx * dst
+        const e = x + nx * mir
         rho[d] = snapshot.rho[s]
         ux[d] = snapshot.ux[s]
-        uy[d] = -snapshot.uy[s]
+        uy[d] = snapshot.uy[s]
         uz[d] = snapshot.uz[s]
+        rho[e] = snapshot.rho[s]
+        ux[e] = snapshot.ux[s]
+        uy[e] = -snapshot.uy[s]
+        uz[e] = snapshot.uz[s]
       }
     }
   }
@@ -166,14 +167,16 @@ export function mirrorMaterial(material: Uint8Array, grid: Grid): Uint8Array {
   const n = nx * ny * nz
   const out = new Uint8Array(2 * n)
   for (let z = 0; z < nz; z++) {
-    const nyz = ny * z
+    const inZ = ny * z
+    const outZ = 2 * ny * z
     for (let y = 0; y < ny; y++) {
-      const base = y + nyz
-      const mirr = (2 * ny - 1 - y) + nyz
+      const src = y + inZ
+      const dst = y + outZ
+      const mir = (2 * ny - 1 - y) + outZ
       for (let x = 0; x < nx; x++) {
-        const v = material[x + nx * base]
-        out[x + nx * base] = v
-        out[x + nx * mirr] = v
+        const v = material[x + nx * src]
+        out[x + nx * dst] = v
+        out[x + nx * mir] = v
       }
     }
   }

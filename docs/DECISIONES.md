@@ -16,6 +16,13 @@ Una fila por decisión: qué se decidió y por qué. Las nuevas se añaden arrib
 | Leyenda del colormap solo cuando hay resultado y plano activo | Antes aparecía en el estado vacío, sin campo que explicar |
 | Contraste y foco: tokens OKLCH ajustados, `color-scheme: dark`, foco de 2 px | `--faint` daba 2,07:1 sobre el fondo y se usaba como texto; `--line` a 1,16:1 hacía invisibles los marcos; el foco de 1 px no se veía |
 | Controles nativos estilizados, sin sustituirlos | Checkbox Simetría y toggle de material pasan a `<label>` (clic en el texto), radios de precisión en columna, sliders con pulgar cuadrado, estados `:disabled` visibles en `.seg`, `role=progressbar`/`role=alert`. Mantener `<select>`, radios e input de archivo conserva teclado y móvil |
+| Simetría: no desplazar la malla y no doblar el área frontal | `shiftY(-W/2)` metía media pieza en la pared `y = 0`; la mitad correcta ya cae en `y ∈ [0, W/2]` con el plano en `y = W/2`. Y la fuerza que devuelve el motor es la de la mitad: con `A` completa el Cd salía a la mitad (0,50 frente a 1,04); usando `A_mitad` sale 1,007 frente a 1,035 |
+| `mirrorSnapshot`/`mirrorMaterial`: stride de lectura media, de escritura completa | Escribían el original y el espejo con el índice de la rejilla media; en `z ≥ 1` se pisaban las losas. Separar `inZ`/`outZ` y espejar `uy` con signo negativo |
+| `isSymmetric` en rejilla gruesa con `ny` par y ancho `W` | La rejilla gruesa anterior no compartía el centro `W/2` con el túnel y desplazaba media celda, dando falso negativo (F1 no ofrecía simetría) |
+| Token de generación, `AbortController` y `apply` con la rejilla del trabajo | Cancelar mientras se voxeliza o cambiar de modelo podía crear un trabajo del modelo viejo y pintar su snapshot sobre el nuevo. El token invalida respuestas tardías; el worker se termina al abortar; la rejilla del campo sale de `job`, no del plan actual de la UI |
+| Controles de plan deshabilitados mientras `busy` | Cambiar calidad, simetría o largo durante la voxelización desincroniza `setup.plan` del trabajo en curso; con `disabled` el plan queda congelado hasta terminar o cancelar |
+| Fallo de WebGL2 capturado y mostrado en el lienzo | Antes un navegador sin WebGL2 o un shader roto desmontaba la app entera con un error no capturado; ahora se muestra un aviso en el visor |
+| Validaciones de longitud en cliente (`parseSnapshot`, `parseMeshBin`, `api.cancel`) | Un snapshot servido a medias o un `.bin` truncado lanzaban `RangeError`; `cancel` sin comprobar `r.ok` dejaba un trabajo vivo y la UI en idle |
 
 ## 17 dic 2026 — M6 (precisión, memoria y entorno)
 

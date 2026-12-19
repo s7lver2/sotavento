@@ -75,3 +75,23 @@ No es un fallo que se pueda tapar: la capa límite de un coche a velocidad real 
 ### La fuerza sobre un sólido apoyado en el suelo
 
 La fuerza se mide sumando el momento que intercambia cada población que rebota en el sólido. Si el sólido está cerrado, la presión ambiente empuja por igual por todas partes y se cancela. Si está apoyado en el suelo, la parte de abajo no existe (la sustituye el suelo) y el empuje de la presión ambiente sobre el techo no tiene con qué compensarse: salía un Cl de −80 en lugar de un valor de orden 1. El motor resta ese término estático, que para un sólido cerrado vale exactamente cero.
+
+## M8 — Simetría de plano y visor
+
+### Simetría: media rejilla, no media malla
+
+Un coche simétrico respecto a su plano longitudinal se puede simular solo con su mitad: el plano de simetría se comporta como una pared de deslizamiento libre, que es justo lo que el modo túnel ya pone en sus paredes laterales. La rejilla completa es `[0, L] × [0, W] × [0, H]`; la media es `y ∈ [0, W/2]` y contiene la mitad inferior del modelo (el plano cae en `y = W/2`). Desplazar la malla para «centrarla» en la mitad equivocada la pega a la pared `y = 0`.
+
+El área frontal y la fuerza se calculan las dos sobre la mitad: la fuerza que mide el motor es la del sólido contenido en el dominio, y el área frontal voxelizada también. En `Cd = F / (½ρU² A)` los dos factores son la mitad del total, así que el cociente es el mismo que el del cuerpo entero. Doblar solo el área da la mitad de Cd; doblar solo la fuerza, el doble.
+
+Con la malla y la fuerza bien normalizadas, F1 Kenney en modo rápido da Cd 1,007 con simetría frente a 1,035 en rejilla completa (2,7 % de diferencia; Cl 0,715 frente a 0,725). La diferencia restante es la asimetría del escalón numérico y del propio coche (cascos de ruedas), no un fallo de la simetría.
+
+### Espejar un campo de medias
+
+Las funciones que reconstruyen la rejilla completa leen la mitad y escriben la completa. Los dos layouts tienen anchuras de fila distintas (`ny` frente a `2·ny`): hay que separar el índice de lectura del de escritura. Si se usa el mismo stride, el espejo cae en la losa equivocada en cuanto hay más de una capa en `z`; la capa `z = 0` sale bien por casualidad y el fallo queda mudo.
+
+### Lo que enseña el visor
+
+Un pase de render que no restaura el estado: si tras el suelo se desactiva `BLEND` y se fuerza `depthMask(true)`, las aristas, el humo y el plano de corte salen opacos o desaparecen, aunque el shader del suelo esté bien. El estado de WebGL es compartido por toda la escena; cada pase tiene que dejar el estado como lo encontró.
+
+Y un placeholder roto en el bucle de render tumba la aplicación entera al abrir cualquier modelo, no solo la rueda que faltaba. Primer reflejo: reproducir sin modelo y con modelo, mirar la consola y aislar el bloque; el fallo estaba en una primitiva que ni siquiera estaba conectada a los datos de la malla.

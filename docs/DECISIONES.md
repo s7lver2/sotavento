@@ -2,6 +2,21 @@
 
 Una fila por decisión: qué se decidió y por qué. Las nuevas se añaden arriba.
 
+## 19 dic 2026 — M8 (pulido, visor y UI)
+
+| Decisión | Por qué |
+|---|---|
+| Fuera el bloque de «ruedas primitivas» de `viewer.ts` | Era un placeholder roto: `new Mat4()` sobre un alias de tipo (`TypeError: Mat4 is not a constructor`), `_meshBounds` inexistente y `mesh.positions` tratado como array cuando es un `WebGLBuffer`. Cualquier modelo seleccionado tumbaba el render loop. Las ruedas reales, si vuelven, serán geometría de la malla |
+| Quitar el `gl.disable(gl.BLEND); gl.depthMask(true)` que iba tras el suelo | Dejaba sin mezcla a aristas, humo y plano de corte, que se dibujan después en el pase translúcido |
+| El suelo móvil es un desplazamiento de rejilla (`uFloorShift`), no una rotación | Rotar `vPos` giraba también el rectángulo de la placa y la sombra de contacto, y sacaba la sombra de debajo del modelo. Desplazar solo la rejilla en +x imita una cinta transportadora real; rectángulo y sombra quedan fijos. Con `prefers-reduced-motion` no avanza |
+| Motor en float32; half (FP16) descartado | No cumple la regla de que el error de Cd no empeore más de un 1 % respecto a float32 |
+| Túnel y rejilla más claros | Con los valores anteriores el entorno casi no se leía en el fondo oscuro; se suben paredes, bordes, tiras de luz (más anchas) y la rejilla del suelo sin competir con el modelo |
+| `CdChart` reescrito: hooks siempre arriba, `ResizeObserver` y puntero por `clientX` | Antes devolvía `null` antes de `useState`/`useCallback` (viola las reglas de hooks con resultados) y el hover pasaba píxeles a coordenadas 0-100, así que siempre marcaba el último intervalo. Se elimina la `Sparkline` duplicada |
+| Acordeones plegados por defecto salvo Modelo, Calidad, Viento y Vista; Resultado se abre y se desplaza a la vista al terminar | El rail medía varias pantallas y enterraba la acción y el resultado; ahora lo secundario (Material, Qué estás viendo) estorba menos |
+| Leyenda del colormap solo cuando hay resultado y plano activo | Antes aparecía en el estado vacío, sin campo que explicar |
+| Contraste y foco: tokens OKLCH ajustados, `color-scheme: dark`, foco de 2 px | `--faint` daba 2,07:1 sobre el fondo y se usaba como texto; `--line` a 1,16:1 hacía invisibles los marcos; el foco de 1 px no se veía |
+| Controles nativos estilizados, sin sustituirlos | Checkbox Simetría y toggle de material pasan a `<label>` (clic en el texto), radios de precisión en columna, sliders con pulgar cuadrado, estados `:disabled` visibles en `.seg`, `role=progressbar`/`role=alert`. Mantener `<select>`, radios e input de archivo conserva teclado y móvil |
+
 ## 17 dic 2026 — M6 (precisión, memoria y entorno)
 
 | Decisión | Por qué |

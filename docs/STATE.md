@@ -1,7 +1,7 @@
 # Estado
 
 **Hito actual:** M8 en progreso (pulido y despliegue final).
-**Actualizado:** 17 dic 2026
+**Actualizado:** 19 dic 2026
 
 ## Hecho
 
@@ -20,10 +20,11 @@
 ### M5 — motor CUDA y API local (terminado)
 
 - `native/`: `lbm_cuda.exe` (C++17 + CUDA 13.2, CMake + Ninja, `native/build.ps1`). Kernel D3Q19 con patrón AA, BGK y Smagorinsky opcional (`smagorinsky_cs`), modos periódico, túnel y cavidad, y fuerza por intercambio de momento con acumulador de 64 bits (escala 1e-7), menos el término estático de la presión ambiente (nulo para un sólido cerrado; sin él, un coche apoyado en el suelo daba un Cl de −80). Lee un fichero de caso y escribe `status.json`, `forces.csv`, `live.bin` y `final.bin`; `--gpu` imprime el nombre de la GPU.
-- `tools/cases.py` genera casos y `python tools/validate_cuda.py` valida: Taylor-Green 0,72 %, cavidad 0,0147, esfera Re 100 con D=24 Cd 1,185 (8,7 %) y con D=64 Cd 1,183 (8,5 %). Esfera a Re 1000 con D=32: 14,1 % con C_s = 0,08 y 18,8 % con C_s = 0,12.
+- `tools/cases.py` genera casos y `python tools/validate_cuda.py` valida: Taylor-Green 0,72 %, cavidad 0,0147, esfera Re 100 con D=24 Cd 1,185 (8,7 %) y con D=64 Cd 1,183 (8,5 %). Esfera a Re 1000 con D=32: 14,1 % con C_s = 0,08.
 - Rendimiento: 1500-2400 MLUPS; 37 M de celdas con 6,2 GB de VRAM en 10 min.
 - `backend/server.py`: API local (Starlette + uvicorn) con trabajos, estado, fuerzas y snapshots; adjuntos comprimidos con gzip; sirve `web/dist` y `/catalog`. `python backend/tests/test_api.py` (19 comprobaciones) y `python tools/check_api.py` (API + motor real) en verde.
 - El error de la esfera a Re 100 está desglosado en `docs/SOLVER-SPEC.md` (sección 10): escalón, bloqueo, distancia a la entrada y un resto de ~2 %.
+- **Precisión:** se mantiene float32. El modo half (FP16) no cumple la regla de que el error de Cd no empeore más de un 1 % respecto a float32, así que no se adopta en el motor CUDA.
 
 ### M3 — importación y catálogo (terminado)
 
@@ -39,14 +40,29 @@
 
 ### M4 — modos y educativo (terminado)
 
-- controles del visor (pause/cancel/resume), indicador de convergencia, etiquetas de precisión por modo (±20/±15/±10/±8%), panel educativo con física del solver.
-- atribución de licencias, agrupación por categorías, ETA de simulación, convergencia y controles de materiales.
+- Controles del visor (pause/cancel/resume), indicador de convergencia, etiquetas de precisión por modo (±20/±15/±10/±8 %), panel educativo con física del solver.
+- Atribución de licencias, agrupación por categorías, ETA de simulación, convergencia, materiales por pieza y selector de precisión numérica.
+- Simetría de plano (media rejilla) y aviso de VRAM libre de la GPU antes de lanzar.
 
 ### M2 — visor WebGL2 y shell (terminado)
 
 - `web/src/viewer/`: renderizador propio sin librerías: cámara orbital con inercia, malla con color por presión (Cp) o por materiales, humo, plano de corte, sombra de contacto y fundidos. Materiales por pieza con sombreado físico sencillo. Página de prueba: `viewer.html`.
 - `web/src/App.tsx`: shell de la aplicación (modelo, calidad, viento, vista, materiales, simulación y resultados), con estética de laboratorio minimalista. Piezas por componentes conexas (`web/src/parts.ts`).
 - Edición local: `python backend/server.py` sirve `web/dist` en http://127.0.0.1:8787.
+- Entorno procedural del túnel en `web/src/viewer/tunnel.ts`: tobera con rectificador, cinta, plataforma, difusor con ventilador giratorio, tiras de luz y rejilla del suelo.
+
+### M6/M7 — primera pasada (integrada; quedan extras)
+
+- M6: entorno del túnel, **suelo con rejilla desplazándose en +x** (cinta transportadora real; rectángulo y sombra fijos en el mundo; se detiene con `prefers-reduced-motion`), materiales por pieza.
+- Pendiente de M6: ruedas giratorias reales (se retiraron las primitivas rotas), desglose de fuerzas por piezas en la UI, DRS y validación con el cuerpo de Ahmed.
+- M7: la convergencia y la nota provisional ya se muestran en «Resultado»; el comparador A/B, los barridos y la exportación siguen pendientes.
+
+### M8 — pulido en curso (19 dic 2026)
+
+- **Fix carga de modelo:** eliminado el bloque de «ruedas primitivas» de `viewer.ts` (código placeholder roto: `new Mat4()` sobre un alias de tipo, `_meshBounds` inexistente, `mesh.positions` es un `WebGLBuffer`) que lanzaba excepción en el render loop al cargar cualquier modelo. Eliminado también el `gl.disable(gl.BLEND); gl.depthMask(true)` que se colaba tras el suelo y rompía la transparencia de aristas, humo y plano de corte.
+- **Suelo y entorno:** el shader del suelo ya no rota la escena entera: desplaza solo la rejilla (`uFloorShift`) a lo largo del flujo y deja rectángulo y sombra fijos. Túnel y rejilla más legibles (paleta de `tunnel.ts` y `colormaps.ts`), tiras de luz más anchas.
+- **UI/UX:** rediseño del panel con tokens OKLCH de contraste corregido, `color-scheme: dark`, foco de 2 px, cabecera con marca y estado de fase real, `CdChart` reescrito (hooks siempre arriba, medición con `ResizeObserver`, tooltip con coordenadas reales, sin `Sparkline` duplicada), HUD visible durante `running` y `done`, leyenda solo cuando hay datos, acordeones plegados por defecto (Modelo/Calidad/Viento/Vista abiertos), Resultado con desplazamiento automático al terminar, estado vacío con nota y velo de contraste, móvil con `dvh`, favicon inline, formularios accesibles (checkbox Simetría y toggle de material como `<label>`, radios de precisión en columna, `role=alert`/`role=progressbar`).
+- **Verificado:** `tsc --noEmit` limpio; F1 Kenney en modo rápido simulada hasta `phase-done` en headless (Cd 1,035, Cl 0,725, 52 intervalos, ~47 s con SwiftShader); capturas 1440×900 (vacío, modelo, simulando, terminado) y 390×844 (vacío, modelo) sin errores de consola.
 
 ## Limitaciones conocidas
 
@@ -54,26 +70,19 @@
 - Las piezas son componentes conexas de la malla: un modelo de una sola malla da una sola pieza (el monoplaza de Mint); el de Kenney da carrocería y cuatro ruedas.
 - La longitud de estela del humo es fija; no depende de la velocidad.
 - El Reynolds efectivo lo limita la rejilla (ver `docs/APRENDIZAJE.md`): los números sirven para comparar, no como valor absoluto.
+- Los snapshots y fuerzas se limpian: solo se conservan los 3 trabajos más recientes.
+- En modo web estático (sin backend local) no hay simulación CUDA; el solver WebGPU queda como preview.
 
 ## Siguiente paso
 
-- **M5 — validación 16-bit y precisión**: probar `lbm_cuda.exe` con precision half (FP16) para verificar que el error de Cd no empeora >1% respecto a float32. Si pasa, relinkar el ejecutable; si no, mantener float32.
-- M6 (F1: suelo móvil, ruedas, desglose por piezas), M7 (comparador A/B, nota) y M8 (pulido y despliegue).
-- Decidir si detener servidores dev (:5173) y API (:8787) o mantener para iteración continua.
+- **M8 (resto):** README y guía de la edición local, atribuciones de modelos en el repo, prueba en Firefox/Edge y en un portátil con GPU integrada, y sitio estático.
+- **M6 (resto):** ruedas giratorias y desglose por piezas coherente; validación con el cuerpo de Ahmed.
+- **M7 (resto):** comparador A/B, barridos y exportación de informe.
 
 ## Cómo retomar tras una pausa
 
 1. Leer `docs/STATE.md` y `docs/PLAN.md`.
 2. Si falta `workflow/`, ejecutar el instalador (ver `AGENTS.md`).
 3. `python tools/validate_cuda.py` para comprobar que el motor sigue en verde (Taylor-Green, cavidad, esfera).
-4. `python tools/build.py` (dev en `:5173`) y `python backend/server.py` (API y edición local en `:8787`) o decidir detenerlos tras M4.
-5. Revisar `docs/CATALOGO-HIRES.md` y `docs/CATALOGO.md` para asegurar consistencia tras la conversión de modelos.
-
-## Limitaciones conocidas
-
-- Los materiales se guardan solo en memoria: se recuperan al volver a elegir el modelo, pero no al recargar la página.
-- Las piezas son componentes conexas de la malla: un modelo de una sola malla da una sola pieza (el monoplaza de Mint); el de Kenney da carrocería y cuatro ruedas.
-- La longitud de estela del humo es fija; no depende de la velocidad.
-- El Reynolds efectivo lo limita la rejilla (ver `docs/APRENDIZAJE.md`): los números sirven para comparar, no como valor absoluto.
-- **16-bit precision**: validación pendiente; mantener float32 si el error de Cd empeora >1%.
-- Los snapshots y forces se limpian: solo se conservan los 3 trabajos más recientes.
+4. `python tools/build.py` (dev en `:5173`) y `python backend/server.py` (API y edición local en `:8787`).
+5. Para capturas: `node tools/shot.mjs http://localhost:5173/ salida.png --size 1440x900 --wait 2500 --step "<js>" --pause 2500` (Vite escucha en `localhost`, no en `127.0.0.1`; `--pause` solo se lee una vez).

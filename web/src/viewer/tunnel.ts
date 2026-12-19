@@ -21,14 +21,14 @@ const BLADE = 3
 
 type Rgb = readonly [number, number, number]
 
-const WALL: Rgb = [0.075, 0.082, 0.095]
-const RIM: Rgb = [0.22, 0.25, 0.29]
-const DIM: Rgb = [0.14, 0.155, 0.175]
-const HONEY: Rgb = [0.12, 0.135, 0.155]
+const WALL: Rgb = [0.09, 0.1, 0.118]
+const RIM: Rgb = [0.3, 0.345, 0.41]
+const DIM: Rgb = [0.17, 0.19, 0.22]
+const HONEY: Rgb = [0.15, 0.17, 0.2]
 const STRIP: Rgb = [0.045, 0.05, 0.058]
-const PLATE: Rgb = [0.09, 0.1, 0.115]
-const BLADE_COLOR: Rgb = [0.1, 0.11, 0.125]
-const HUB: Rgb = [0.06, 0.065, 0.075]
+const PLATE: Rgb = [0.1, 0.112, 0.13]
+const BLADE_COLOR: Rgb = [0.12, 0.135, 0.16]
+const HUB: Rgb = [0.07, 0.078, 0.09]
 /** Acento cálido, el mismo tono que el de la interfaz. */
 const ACCENT: Rgb = [0.796, 0.384, 0.31]
 const LIGHT: Rgb = [0.81, 0.85, 0.9]
@@ -206,11 +206,11 @@ export class TunnelScene {
     }
 
     // Tiras de luz en el techo, a lo largo de la sección de ensayo.
-    const lw = 0.012 * W
+    const tw = 0.016 * W
     const lx0 = 0.02 * L
     const lx1 = 0.98 * L
-    for (const y of [0.012 * W, W - 0.012 * W - lw]) {
-      b.quad([lx0, y, H], [lx1, y, H], [lx1, y + lw, H], [lx0, y + lw, H], LIGHT, 0.5, UNLIT)
+    for (const y of [0.012 * W, W - 0.012 * W - tw]) {
+      b.quad([lx0, y, H], [lx1, y, H], [lx1, y + tw, H], [lx0, y + tw, H], LIGHT, 0.62, UNLIT)
     }
 
     // Plataforma dinamométrica y cinta móvil bajo el modelo (la nariz está a 0,8 × el largo del

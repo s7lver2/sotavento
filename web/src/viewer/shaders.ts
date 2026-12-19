@@ -51,22 +51,19 @@ uniform vec4 uRect;   // x0, y0, x1, y1 del suelo
 uniform vec2 uGrid;   // separación entre líneas y ancho del degradado del borde
 uniform vec3 uColor;
 uniform vec4 uShadow; // x, y: centro de la sombra; z: radio; w: opacidad
-uniform float uFloorRotation; // rotación del suelo (cinta transportera)
+uniform float uFloorShift; // desplazamiento de la rejilla a lo largo del flujo (cinta móvil)
 out vec4 outColor;
 void main() {
-  // Aplicar rotación al suelo para efecto de cinta transportera móvil.
-  float c = cos(uFloorRotation);
-  float s = sin(uFloorRotation);
-  vec2 vRotated = vec2(c * vPos.x - s * vPos.y, s * vPos.x + c * vPos.y);
-  vec2 c2 = vRotated / uGrid.x;
+  // Rejilla desplazada con el flujo; el rectángulo y la sombra quedan fijos en el mundo.
+  vec2 c2 = (vPos - vec2(uFloorShift, 0.0)) / uGrid.x;
   vec2 d = abs(fract(c2 - 0.5) - 0.5) / fwidth(c2);
   float line = 1.0 - min(min(d.x, d.y), 1.0);
-  vec2 edge = min(vRotated - uRect.xy, uRect.zw - vRotated);
+  vec2 edge = min(vPos - uRect.xy, uRect.zw - vPos);
   float a = line * smoothstep(0.0, uGrid.y, min(edge.x, edge.y));
   // Sombra de contacto suave bajo el modelo: degradado radial en el suelo.
   float shadow = 0.0;
   if (uShadow.z > 0.0) {
-    float dist = distance(vRotated, uShadow.xy);
+    float dist = distance(vPos, uShadow.xy);
     shadow = uShadow.w * (1.0 - smoothstep(0.0, uShadow.z, dist));
   }
   float combinedAlpha = max(a, shadow);

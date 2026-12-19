@@ -9,7 +9,7 @@ export const PALETTE = {
   /** Fondo de la lámina. */
   background: '#060708',
   /** Rejilla del suelo y aristas del túnel. */
-  grid: '#1d2024',
+  grid: '#2a3038',
   /** Humo. */
   smoke: '#ffffff',
   /** Modelo sin datos. */

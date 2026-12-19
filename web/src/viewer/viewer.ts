@@ -157,11 +157,8 @@ export class Viewer {
   private readonly tunnelScene: TunnelScene
   /** Segundos transcurridos: mueve el ventilador y la cinta del túnel. */
   private time = 0
-  /** Rotación del suelo (para efecto de cinta transportera móvil). */
-  private floorRotation = 0
-  /** Radio y ancho de la rueda primitiva, en metros. */
-  private wheelRadius = 0.35
-  private wheelWidth = 0.2
+  /** Desplazamiento de la rejilla del suelo (efecto de cinta transportadora). */
+  private floorShift = 0
   private readonly programs: { mesh: Program; meshMat: Program; floor: Program; edge: Program; slice: Program }
   private readonly fieldTex: WebGLTexture
   private readonly maskTex: WebGLTexture
@@ -586,70 +583,7 @@ export class Viewer {
       }
     }
 
-    // Ruedas del modelo: primitivas simples en las esquinas delanteras/traseras.
-    // Se posicionan basándose en la caja del modelo. El modelo mira a -x.
-    if (this.mesh && this.wheelRadius > 0 && !this.reducedMotion) {
-      const mesh = this.mesh
-      // Calcular caja de límites si no existe.
-      if (!this._meshBounds) {
-        const positions = mesh.positions
-        let minX = Infinity, minY = Infinity, minZ = Infinity
-        let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity
-        for (let i = 0; i < positions.length; i += 3) {
-          minX = Math.min(minX, positions[i])
-          maxX = Math.max(maxX, positions[i])
-          minY = Math.min(minY, positions[i + 1])
-          maxY = Math.max(maxY, positions[i + 1])
-          minZ = Math.min(minZ, positions[i + 2])
-          maxZ = Math.max(maxZ, positions[i + 2])
-        }
-        this._meshBounds = { min: [minX, minY, minZ], max: [maxX, maxY, maxZ] }
-      }
-      const bounds = this._meshBounds
-      const wheelRadius = this.wheelRadius
-      const wheelWidth = this.wheelWidth
-      // Posiciones de ruedas: delante/atrás, izquierda/derecha, en la base del modelo.
-      // El modelo está centrado en y = tunnel.width/2 y el suelo está en z = 0.
-      const wheelPositions = [
-        // Delantera izquierda: cerca de la nariz (menor x), lado izquierdo (y bajo), frente (z positivo)
-        [bounds.min[0] + 0.5, bounds.min[1] - wheelWidth, 0.3],
-        // Delantera derecha
-        [bounds.min[0] + 0.5, bounds.min[1] - wheelWidth, -0.3],
-        // Trasera izquierda
-        [bounds.max[0] - 0.5, bounds.min[1] - wheelWidth, 0.3],
-        // Trasera derecha
-        [bounds.max[0] - 0.5, bounds.min[1] - wheelWidth, -0.3],
-      ]
-      gl.enable(gl.BLEND)
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-      gl.depthMask(false)
-      const wheelProgram = this.programs.mesh
-      wheelProgram.use()
-      gl.uniformMatrix4fv(wheelProgram.loc('uViewProj'), false, viewProj)
-      gl.uniform3fv(wheelProgram.loc('uLight'), LIGHT)
-      gl.uniform3fv(wheelProgram.loc('uEye'), eye)
-      for (const wp of wheelPositions) {
-        const modelMat = new Mat4()
-        modelMat.translate(wp[0], wp[1], wp[2])
-        modelMat.rotateZ(this.time * 3) // rotación de la rueda
-        modelMat.scale(wheelRadius, wheelWidth, wheelRadius)
-        gl.uniformMatrix4fv(wheelProgram.loc('uModel'), false, modelMat.elements)
-        // Dibujar un cuádruple como rueda (usando los vértices del shader de mesh con transformación)
-        // Para simplificar, dibujamos 6 elementos (2 triángulos) por rueda
-        // Usando un enfoque: activar atributo de posición con los datos de la rueda
-        // Como no tenemos un buffer de rueda separado, dibujaremos un rectángulo con los índices disponibles
-        // Para M6, un enfoque simple: dibujar 6 vértices como una "rueda" texturizada
-        // Usaremos el buffer de posiciones existente pero con una transformación de modelo
-        // Como placeholder, dibujaremos 6 vértices (2 triángulos) por rueda
-        const dummyIndices = new Uint16Array([0, 1, 2, 0, 2, 3]) // un quad
-        gl.bindVertexArray(mesh.vao)
-        // Hacer un drawArrays simple con 4 vértices para el quad
-        gl.drawArrays(gl.TRIANGLES, 0, 6)
-      }
-      gl.depthMask(true)
-    }
-
-   // Translúcido, de atrás hacia delante: suelo, aristas, humo de detrás del plano, plano, humo de delante.
+    // Translúcido, de atrás hacia delante: suelo, aristas, humo de detrás del plano, plano, humo de delante.
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     gl.depthMask(false)
@@ -660,16 +594,13 @@ export class Viewer {
       gl.uniform4fv(p.loc('uRect'), this.floorRect)
       gl.uniform2fv(p.loc('uGrid'), this.floorGrid)
       gl.uniform3fv(p.loc('uColor'), GRID)
-      // Rotación del suelo para efecto de cinta transportera móvil.
-      this.floorRotation += dt * 0.5
-      gl.uniform1f(p.loc('uFloorRotation'), this.floorRotation)
+      // Desplazamiento de la rejilla con el flujo (cinta transportadora móvil).
+      if (!this.reducedMotion) this.floorShift += dt * 0.6
+      gl.uniform1f(p.loc('uFloorShift'), this.floorShift)
       gl.uniform4fv(p.loc('uShadow'), shadow)
       gl.bindVertexArray(this.floor.vao)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     }
-    // Restablecer estado de WebGL después del suelo
-    gl.disable(gl.BLEND)
-    gl.depthMask(true)
     {
       const p = this.programs.edge
       p.use()

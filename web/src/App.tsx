@@ -30,7 +30,7 @@ import { isSymmetric, mirrorMaterial, mirrorSnapshot, plan as symPlan } from './
 import { yaw } from './rotate'
 import { cssGradient } from './viewer/colormaps'
 import { MATERIAL_PRESETS, type SurfaceMaterial, materialOf } from './viewer/materials'
-import { Viewer, type FieldKind, type RakeConfig, type SmokeMode } from './viewer/viewer'
+import { MAX_RAKE_COLUMNS, MAX_RAKE_LINES, Viewer, type FieldKind, type RakeConfig, type SmokeMode } from './viewer/viewer'
 
 type Phase = 'idle' | 'voxelizing' | 'running' | 'done' | 'error'
 type Axis = 0 | 1 | 2
@@ -292,7 +292,7 @@ export default function App() {
   const [slice, setSlice] = useState<number | null>(0.5)
   const [sliceAxis, setSliceAxis] = useState<0 | 1 | 2>(1)
   const [smoke, setSmoke] = useState<SmokeMode>('rake')
-  const [rakes, setRakes] = useState<RakeConfig>({ columns: 1, offset: 0.5, height: 1 })
+  const [rakes, setRakes] = useState<RakeConfig>({ columns: 1, lines: 48, offset: 0.5, height: 1 })
   const [surfaceMode, setSurfaceMode] = useState<'pressure' | 'material'>('pressure')
   /** Materiales por id de pieza del modelo actual, guardados en memoria y recuperados al volver a elegirlo. */
   const [matByPart, setMatByPart] = useState<Map<number, SurfaceMaterial>>(new Map())
@@ -829,18 +829,29 @@ export default function App() {
             <>
               <div className="row">
                 <span>Columns</span>
-                <div className="seg columns">
-                  {[1, 3, 5, 7].map((n) => (
-                    <button
-                      key={n}
-                      aria-pressed={rakes.columns === n}
-                      aria-label={`${n} smoke ${n === 1 ? 'column' : 'columns'}`}
-                      onClick={() => setRakes({ ...rakes, columns: n })}
-                    >
-                      {n}
-                    </button>
-                  ))}
-                </div>
+                <input
+                  type="range"
+                  min={1}
+                  max={MAX_RAKE_COLUMNS}
+                  step={1}
+                  value={rakes.columns}
+                  onChange={(e) => setRakes({ ...rakes, columns: Number(e.target.value) })}
+                  aria-label="Smoke columns"
+                />
+                <span className="angle-value">{rakes.columns}</span>
+              </div>
+              <div className="row">
+                <span>Lines</span>
+                <input
+                  type="range"
+                  min={1}
+                  max={MAX_RAKE_LINES}
+                  step={1}
+                  value={rakes.lines}
+                  onChange={(e) => setRakes({ ...rakes, lines: Number(e.target.value) })}
+                  aria-label="Smoke lines per column"
+                />
+                <span className="angle-value">{rakes.lines}</span>
               </div>
               <div className="row">
                 <span>Offset</span>

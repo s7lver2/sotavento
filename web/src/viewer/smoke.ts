@@ -4,10 +4,10 @@ import type { Field } from './field'
 import { Program } from './gl'
 import { clamp, type Mat4, type Vec3 } from './math'
 import { SMOKE_FS, SMOKE_VS } from './shaders'
-import type { RakeConfig, SmokeMode, Tunnel } from './types'
+import { MAX_RAKE_COLUMNS, MAX_RAKE_LINES, type RakeConfig, type SmokeMode, type Tunnel } from './types'
 
 /** Partículas del sistema. */
-const COUNT = 24000
+const COUNT = 48000
 /** Paso de simulación en modo volumen, en segundos. */
 const STEP = 1 / 60
 /** Segundos que tarda el flujo libre en recorrer el túnel: fija la velocidad a la que se ve el humo. */
@@ -16,7 +16,8 @@ const FLOW_THROUGH = 4
 const RAKE_LIFETIME = 1.5 * FLOW_THROUGH
 /** Pasos que cubre una estela en modo volumen. */
 const TRAIL = 6
-const MAX_NOZZLES = 256
+/** Hasta 15 columnas × 128 rayos. */
+const MAX_NOZZLES = MAX_RAKE_COLUMNS * MAX_RAKE_LINES
 /** Ancho mínimo en píxeles de una estela, para que no parpadee al alejarse. */
 const MIN_PIXELS = 1.6
 /** Estelas a menos de esta distancia del plano de corte se pintan delante de él. */
@@ -50,7 +51,7 @@ export class Smoke {
   /** Última partícula emitida por cada tobera (un anillo por tobera). */
   private readonly ring = new Int32Array(MAX_NOZZLES)
   /** Configuración de los peines de toberas. */
-  private rakes: RakeConfig = { columns: 1, offset: 0.5, height: 1 }
+  private rakes: RakeConfig = { columns: 1, lines: 48, offset: 0.5, height: 1 }
   private tunnel: Tunnel = { length: 1, width: 1, height: 1 }
   /** Posición de cada tobera; las de una misma columna van seguidas. */
   private readonly nozzleY = new Float32Array(MAX_NOZZLES)
@@ -100,10 +101,11 @@ export class Smoke {
     this.reset(tunnel)
   }
 
-  /** Configura los peines de toberas (columnas, posición lateral y altura) y vuelve a sembrar. */
+  /** Configura los peines de toberas (columnas, rayos por columna, posición lateral y altura) y vuelve a sembrar. */
   setRakes(cfg: RakeConfig, tunnel: Tunnel): void {
     this.rakes = {
-      columns: clamp(Math.round(cfg.columns), 1, 9),
+      columns: clamp(Math.round(cfg.columns), 1, MAX_RAKE_COLUMNS),
+      lines: clamp(Math.round(cfg.lines), 1, MAX_RAKE_LINES),
       offset: clamp(cfg.offset, 0, 1),
       height: clamp(cfg.height, 0.1, 1),
     }
@@ -116,19 +118,27 @@ export class Smoke {
     this.alive.fill(0)
     this.acc = 0
     this.fresh = true
-    // Peines: `columns` columnas verticales separadas W/6, cada una con una tobera cada ~6,5 cm de
+    // Peines: `columns` columnas verticales repartidas a lo ancho del túnel (separación W/6 hasta
+    // 7 columnas; con más se estrecha para que quepan), cada una con `lines` toberas repartidas en
     // altura. En modo peine el paso se ajusta para que a cada tobera le dé para 1,5 tiempos de paso
     // del flujo: las líneas llegan al final y se apagan allí.
-    const { columns, offset, height } = this.rakes
-    const rows = Math.min(clamp(Math.round(tunnel.height / 0.065), 8, 64), Math.floor(MAX_NOZZLES / columns))
+    const { columns, lines, offset, height } = this.rakes
+    const rows = clamp(Math.round(lines), 1, MAX_RAKE_LINES)
     this.nozzles = columns * rows
     this.per = Math.floor(COUNT / this.nozzles)
     this.step = this.mode === 'rake' ? RAKE_LIFETIME / this.per : STEP
     this.ring.fill(this.per - 1)
-    const gap = tunnel.width / 6
-    const y0 = offset * tunnel.width - (gap * (columns - 1)) / 2
+    // Separación W/6 hasta 7 columnas; con más se estrecha para que el grupo quepa en el 96 % del ancho.
+    const span = Math.min(tunnel.width * 0.96, (tunnel.width * (columns - 1)) / Math.max(6, columns - 1))
+    const gap = columns > 1 ? span / (columns - 1) : 0
+    const center = clamp(
+      offset * tunnel.width,
+      0.02 * tunnel.width + span / 2,
+      0.98 * tunnel.width - span / 2,
+    )
+    const y0 = center - span / 2
     for (let c = 0; c < columns; c++) {
-      const y = clamp(y0 + gap * c, 0.02 * tunnel.width, 0.98 * tunnel.width)
+      const y = y0 + gap * c
       for (let r = 0; r < rows; r++) {
         const n = c * rows + r
         this.nozzleY[n] = y

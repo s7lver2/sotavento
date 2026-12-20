@@ -193,7 +193,7 @@ const snapshot = makeSnapshot()
 viewer.setField(snapshot, { grid, material, u: 1.0 })
 viewer.setSlice('speed', 'y', 0.5, true)
 const query = new URLSearchParams(location.search)
-const rakes = { columns: Number(query.get('columns') ?? 1), offset: Number(query.get('offset') ?? 0.5), height: Number(query.get('height') ?? 1) }
+const rakes = { columns: Number(query.get('columns') ?? 1), lines: Number(query.get('lines') ?? 48), offset: Number(query.get('offset') ?? 0.5), height: Number(query.get('height') ?? 1) }
 viewer.setSmoke('rake', rakes)
 
 // Rangos fijos para la prueba

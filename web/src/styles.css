@@ -550,12 +550,6 @@ option {
   flex: none;
 }
 
-.row .seg.columns {
-  width: 9rem;
-  margin-top: 0;
-  flex: none;
-}
-
 .check-row {
   justify-content: flex-start;
   align-items: flex-start;
@@ -1135,10 +1129,6 @@ option {
 
   .row input[type='range'] {
     width: 10rem;
-  }
-
-  .row .seg.columns {
-    width: 11rem;
   }
 
   .seg button {

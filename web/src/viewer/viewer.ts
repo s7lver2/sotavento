@@ -19,6 +19,7 @@ import { TunnelScene } from './tunnel'
 import type { Axis, FieldKind, RakeConfig, SmokeMode, Tunnel } from './types'
 
 export type { FieldKind, SmokeMode, RakeConfig } from './types'
+export { MAX_RAKE_COLUMNS, MAX_RAKE_LINES } from './types'
 export type { SurfaceMaterial } from './materials'
 export { MATERIAL_PRESETS, materialOf, NEUTRAL_MATERIAL } from './materials'
 

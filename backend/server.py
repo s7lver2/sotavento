@@ -53,7 +53,7 @@ def job_dir(job_id: str) -> Path:
     """Carpeta del trabajo; 404 si el id no es uno nuestro o no existe."""
     d = JOBS / job_id
     if not re.fullmatch(r"[0-9a-f]{32}", job_id) or not d.is_dir():
-        raise HTTPException(404, "trabajo no encontrado")
+        raise HTTPException(404, "job not found")
     return d
 
 
@@ -157,7 +157,7 @@ async def lifespan(app):
         if (out / "status.json").is_file():
             status = read_status(out)
             if status.get("state") == "running":
-                write_status(out, {**status, "state": "failed", "error": "interrumpido"})
+                write_status(out, {**status, "state": "failed", "error": "interrupted"})
     global _monitor
     _monitor = threading.Thread(target=_monitor_loop, daemon=True)
     _monitor.start()
@@ -194,33 +194,33 @@ async def create_job(request):
     try:
         body = await request.json()
     except ValueError:
-        raise HTTPException(400, "el cuerpo no es JSON válido")
+        raise HTTPException(400, "no valid JSON body")
     if not isinstance(body, dict):
-        raise HTTPException(400, "se esperaba un objeto JSON")
+        raise HTTPException(400, "expected a JSON object")
     case = body.get("case")
     files = body.get("files") or {}
     if not isinstance(case, str) or not isinstance(files, dict):
-        raise HTTPException(400, "se esperaba {'case': texto[, 'files': {nombre: base64}]}")
+        raise HTTPException(400, "expected {'case': text[, 'files': {name: base64}]}")
 
     blobs = []
     for name, data in files.items():
         if name in ("", ".", "..") or Path(name).name != name:
-            raise HTTPException(400, f"nombre de adjunto no válido: {name}")
+            raise HTTPException(400, f"invalid attachment name: {name}")
         try:
             blob = base64.b64decode(data, validate=True)
         except (ValueError, TypeError):
-            raise HTTPException(400, f"el adjunto {name} no es base64 válido")
+            raise HTTPException(400, f"attachment {name} is not valid base64")
         if name.endswith(".gz"):
             try:
                 blob = gzip.decompress(blob)
             except OSError:
-                raise HTTPException(400, f"el adjunto {name} no es gzip válido")
+                raise HTTPException(400, f"attachment {name} is not valid gzip")
             name = name[:-3]
         blobs.append((name, blob))
 
     with _lock:
         if _proc is not None and _proc.poll() is None:
-            raise HTTPException(409, "ya hay un trabajo en ejecución")
+            raise HTTPException(409, "a job is already running")
         job_id = uuid.uuid4().hex
         d = JOBS / job_id
         (d / "out").mkdir(parents=True)
@@ -240,7 +240,7 @@ async def create_job(request):
                     )
             except OSError as e:
                 shutil.rmtree(d, ignore_errors=True)
-                raise HTTPException(503, f"no se pudo lanzar el motor {ENGINE}: {e}")
+                raise HTTPException(503, f"could not launch the engine {ENGINE}: {e}")
             _job_id = job_id
             started = True
     prune_jobs()
@@ -252,7 +252,7 @@ async def put_file(request):
     job_id = request.path_params["job_id"]
     name = request.path_params["name"]
     if name not in ATTACHMENTS:
-        raise HTTPException(400, f"adjunto no permitido: {name}")
+        raise HTTPException(400, f"attachment not allowed: {name}")
     d = job_dir(job_id)
     max_size = 4 * 1024 ** 3  # 4 GB
     total = 0
@@ -260,7 +260,7 @@ async def put_file(request):
         async for chunk in request.stream():
             total += len(chunk)
             if total > max_size:
-                raise HTTPException(400, f"adjunto demasiado grande: {name}")
+                raise HTTPException(400, f"attachment too large: {name}")
             f.write(chunk)
     return JSONResponse({"ok": True})
 
@@ -271,12 +271,12 @@ async def start_job(request):
     job_id = request.path_params["job_id"]
     d = job_dir(job_id)
     if not (d / "case.txt").is_file():
-        raise HTTPException(400, "falta case.txt")
+        raise HTTPException(400, "missing case.txt")
     if not (d / "material.u8").is_file():
-        raise HTTPException(400, "falta material.u8")
+        raise HTTPException(400, "missing material.u8")
     with _lock:
         if _proc is not None and _proc.poll() is None:
-            raise HTTPException(409, "ya hay un trabajo en ejecución")
+            raise HTTPException(409, "a job is already running")
         try:
             with open(d / "engine.log", "wb") as log:
                 _proc = subprocess.Popen(
@@ -286,7 +286,7 @@ async def start_job(request):
                     creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
                 )
         except OSError as e:
-            raise HTTPException(503, f"no se pudo lanzar el motor {ENGINE}: {e}")
+            raise HTTPException(503, f"could not launch the engine {ENGINE}: {e}")
         _job_id = job_id
     return JSONResponse({"id": job_id})
 
@@ -299,7 +299,7 @@ async def get_job(request):
 async def get_forces(request):
     f = job_dir(request.path_params["job_id"]) / "out" / "forces.csv"
     if not f.is_file():
-        raise HTTPException(404, "fuerzas no disponibles")
+        raise HTTPException(404, "forces not available")
     return FileResponse(f, media_type="text/csv")
 
 
@@ -311,10 +311,10 @@ async def list_snapshots(request):
 async def get_snapshot(request):
     name = request.path_params["name"]
     if name not in ("live", "final"):
-        raise HTTPException(404, "snapshot no encontrado")
+        raise HTTPException(404, "snapshot not found")
     f = job_dir(request.path_params["job_id"]) / "out" / f"{name}.bin"
     if not f.is_file():
-        raise HTTPException(404, "snapshot no disponible")
+        raise HTTPException(404, "snapshot not available")
     return FileResponse(f, media_type="application/octet-stream")
 
 
@@ -327,7 +327,7 @@ async def delete_job(request):
             kill(_proc)
             _proc = None
             _job_id = None
-    status = {**read_status(out), "state": "failed", "error": "cancelado"}
+    status = {**read_status(out), "state": "failed", "error": "cancelled"}
     write_status(out, status)
     cleanup_attachments(job_dir(job_id))
     return JSONResponse({**status, "id": job_id})

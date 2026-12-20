@@ -290,8 +290,8 @@ def main() -> int:
         status, _, body = request("DELETE", f"{base}/api/jobs/{job2}")
         cancelled = json.loads(body)
         check(
-            "DELETE -> failed con error 'cancelado'",
-            status == 200 and cancelled.get("state") == "failed" and cancelled.get("error") == "cancelado",
+            "DELETE -> failed con error 'cancelled'",
+            status == 200 and cancelled.get("state") == "failed" and cancelled.get("error") == "cancelled",
             cancelled,
         )
         status, _, body = request("GET", f"{base}/api/jobs/{job2}")

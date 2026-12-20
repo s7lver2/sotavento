@@ -100,16 +100,6 @@ header {
   white-space: nowrap;
 }
 
-.brand-tag {
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  color: var(--text-dim);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .meta {
   display: flex;
   align-items: center;
@@ -130,6 +120,14 @@ header {
 
 .meta-vram {
   flex: none;
+}
+
+.angle-value {
+  min-width: 5ch;
+  text-align: right;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
 }
 
 .dot {
@@ -301,15 +299,6 @@ header {
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--text-dim);
-}
-
-/* Help / educational text under controls. */
-.help {
-  margin: 8px 0 0;
-  font-family: var(--mono);
-  font-size: 11.5px;
-  color: var(--text-dim);
-  line-height: 1.55;
 }
 
 .note {
@@ -647,11 +636,6 @@ option {
   font-size: 11px;
   font-family: var(--mono);
   color: var(--text-dim);
-}
-
-.mat-hint {
-  color: var(--text-dim);
-  opacity: 0.8;
 }
 
 .mat-select {
@@ -1173,10 +1157,6 @@ option {
 
   header {
     padding: 0 12px;
-  }
-
-  .brand-tag {
-    display: none;
   }
 
   .legend {

@@ -673,10 +673,10 @@
   },
   {
     "id": "tren-kenney-locomotive",
-    "name": "Locomotora de vapor (Train Kit)",
+    "name": "Steam Locomotive (Train Kit)",
     "category": "Trenes",
     "license": "CC0 1.0",
-    "author": "Kenney (créditos: Guus Vermeulen, Tony Schaer)",
+    "author": "Kenney (credits: Guus Vermeulen, Tony Schaer)",
     "source": "https://kenney.nl/assets/train-kit",
     "length": 12,
     "min": [

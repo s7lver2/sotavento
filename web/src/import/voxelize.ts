@@ -97,8 +97,8 @@ function prepare(mesh: Mesh): Triangles {
   const pos = mesh.positions
   const idxIn = mesh.indices
   const nvIn = pos.length / 3
-  if (nvIn === 0) throw new Error('voxelize: la malla no tiene vértices')
-  if (idxIn.length < 3) throw new Error('voxelize: la malla no tiene triángulos')
+  if (nvIn === 0) throw new Error('voxelize: mesh has no vertices')
+  if (idxIn.length < 3) throw new Error('voxelize: mesh has no triangles')
 
   // 1. Soldadura: tabla hash abierta sobre los bits de las tres coordenadas.
   const bits = new Uint32Array(pos.buffer, pos.byteOffset, pos.length)
@@ -156,7 +156,7 @@ function prepare(mesh: Mesh): Triangles {
     const b = idxIn[3 * t + 1]
     const c = idxIn[3 * t + 2]
     if (a >= nvIn || b >= nvIn || c >= nvIn) {
-      throw new Error(`voxelize: el triángulo ${t} usa un vértice fuera de rango`)
+      throw new Error(`voxelize: triangle ${t} uses an out-of-range vertex`)
     }
     const ia = remap[a]
     const ib = remap[b]
@@ -220,7 +220,7 @@ function prepare(mesh: Mesh): Triangles {
     if (bz > maxZ) maxZ = bz
     if (cz > maxZ) maxZ = cz
   }
-  if (n === 0) throw new Error('voxelize: la malla no tiene triángulos válidos')
+  if (n === 0) throw new Error('voxelize: mesh has no valid triangles')
 
   // 3. Orientación: si el volumen con signo es negativo, la malla está del revés y se invierte.
   const size = Math.max(maxX - minX, maxY - minY, maxZ - minZ)
@@ -889,10 +889,10 @@ function windingNumber(px: number, py: number, pz: number, bvh: Bvh, tri: Float6
 export function voxelize(mesh: Mesh, grid: Grid, onProgress?: (f: number) => void): Voxels {
   const { nx, ny, nz, voxel } = grid
   for (const [name, v] of [['nx', nx], ['ny', ny], ['nz', nz]] as const) {
-    if (!Number.isInteger(v) || v <= 0) throw new Error(`voxelize: ${name} = ${v} no es un tamaño de rejilla válido`)
+    if (!Number.isInteger(v) || v <= 0) throw new Error(`voxelize: ${name} = ${v} is not a valid grid size`)
   }
   if (!(voxel > 0) || !Number.isFinite(voxel)) {
-    throw new Error(`voxelize: tamaño de vóxel ${voxel} no válido`)
+    throw new Error(`voxelize: invalid voxel size ${voxel}`)
   }
   const N = nx * ny * nz
   const nxy = nx * ny

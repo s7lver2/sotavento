@@ -27,6 +27,7 @@ import {
   type Wind,
 } from './sim'
 import { isSymmetric, mirrorMaterial, mirrorSnapshot, plan as symPlan } from './symmetry'
+import { yaw } from './rotate'
 import { cssGradient } from './viewer/colormaps'
 import { MATERIAL_PRESETS, type SurfaceMaterial, materialOf } from './viewer/materials'
 import { Viewer, type FieldKind, type RakeConfig, type SmokeMode } from './viewer/viewer'
@@ -54,34 +55,37 @@ interface Job {
 
 const AXES = ['x', 'y', 'z'] as const
 const FIELDS: [FieldKind, string][] = [
-  ['speed', 'Velocidad'],
-  ['pressure', 'Presión'],
-  ['vorticity', 'Vorticidad'],
+  ['speed', 'Speed'],
+  ['pressure', 'Pressure'],
+  ['vorticity', 'Vorticity'],
 ]
 const SMOKES: [SmokeMode, string][] = [
-  ['rake', 'Peine'],
-  ['volume', 'Volumen'],
-  ['off', 'No'],
+  ['rake', 'Rake'],
+  ['volume', 'Volume'],
+  ['off', 'Off'],
 ]
 const RANGE: Record<FieldKind, [number, number]> = {
   speed: [0, 1.2],
   pressure: [-1.5, 1.5],
   vorticity: [0, 0.05],
 }
-const FIELD_NOTE: Record<FieldKind, string> = {
-  speed: 'El plano muestra la velocidad: la estela oscura detrás del modelo es la zona donde el aire pierde velocidad.',
-  pressure: 'La presión sube donde el aire se frena (rojo, en la cara que mira al viento) y baja donde se acelera (azul, en los bordes y la estela).',
-  vorticity: 'La vorticidad marca el giro del aire: bordes de la estela y zonas de separación.',
+
+/** Nombres de las categorías del catálogo, que llegan en español. */
+const CATEGORY_LABELS: Record<string, string> = {
+  'Aviones y alas': 'Planes & wings',
+  'Motos, bicis y barcos': 'Bikes & boats',
+  'Coches de calle': 'Road cars',
+  'Objetos y edificios': 'Objects & buildings',
+  'Coches de F1': 'F1 cars',
+  'Naves y espacio': 'Spacecraft',
+  Trenes: 'Trains',
 }
+const categoryLabel = (category: string): string => CATEGORY_LABELS[category] ?? category
 
 /** Materiales por pieza de cada modelo, guardados en memoria y recuperados al volver a elegirlo. */
 const MATERIALS_BY_MODEL = new Map<string, Map<number, SurfaceMaterial>>()
 
-const es = (n: number, digits: number): string => n.toFixed(digits).replace('.', ',')
-
-/** Longitud en metros, en centímetros o en milímetros, según el tamaño. */
-const fmtLen = (m: number): string =>
-  m >= 1 ? `${es(m, 1)} m` : m >= 0.01 ? `${Math.round(m * 100)} cm` : `${Math.max(1, Math.round(m * 1000))} mm`
+const es = (n: number, digits: number): string => n.toFixed(digits)
 
 function translate(mesh: Mesh, p: Plan): Mesh {
   const { min, max } = bounds(mesh)
@@ -166,14 +170,14 @@ function CdChart({ rows, area }: { rows: ForceRow[]; area: number }) {
 
   return (
     <div className="chart-wrap">
-      <div className="chart-label">Convergencia de Cd por intervalo</div>
+      <div className="chart-label">Cd convergence</div>
       <div className="chart" ref={box}>
         <svg
           width={width}
           height={H}
           viewBox={`0 0 ${width} ${H}`}
           role="img"
-          aria-label={`Convergencia de Cd: media ${es(mean, 3)} en ${series.length} intervalos`}
+          aria-label={`Cd convergence: mean ${es(mean, 3)} over ${series.length} intervals`}
           onPointerMove={onMove}
           onPointerLeave={() => setHoverStep(null)}
         >
@@ -219,13 +223,10 @@ function CdChart({ rows, area }: { rows: ForceRow[]; area: number }) {
               opacity: 1,
             }}
           >
-            paso {hover.step} · Cd {es(hover.cd, 3)}
+            step {hover.step} · Cd {es(hover.cd, 3)}
           </div>
         )}
       </div>
-      <p className="result-note">
-        Media sobre {series.length} intervalos: Cd {es(mean, 3)}
-      </p>
     </div>
   )
 }
@@ -272,6 +273,7 @@ export default function App() {
   const [source, setSource] = useState<Source | null>(null)
   const [quality, setQuality] = useState<Quality>('rapido')
   const [wind, setWind] = useState<Wind>('real')
+  const [windAngle, setWindAngle] = useState(0)
   const [phase, setPhase] = useState<Phase>('idle')
   const [progress, setProgress] = useState(0)
   const [status, setStatus] = useState<JobStatus | null>(null)
@@ -283,6 +285,8 @@ export default function App() {
   const [vramTotal, setVramTotal] = useState<number | null>(null)
   const [symmetry, setSymmetry] = useState(true)
   const [symmetric, setSymmetric] = useState<boolean | null>(null)
+  /** Modelo para el que ya se fijó la simetría por defecto; evita revertir la elección del usuario. */
+  const checkedSource = useRef<Source | null>(null)
   const [storage, setStorage] = useState<0 | 1>(0)
   const [field, setField] = useState<FieldKind>('speed')
   const [slice, setSlice] = useState<number | null>(0.5)
@@ -339,23 +343,38 @@ export default function App() {
     }
   }, [])
 
-  const setup = useMemo(() => {
+  /** La simetría de plano solo vale con el modelo alineado o girado 180° respecto al viento. */
+  const symmetryAllowed = windAngle % 180 === 0
+
+  const oriented = useMemo(() => {
     if (!source) return null
     const base = { length: source.length, upAxis: source.up, noseAxis: source.nose }
     const far = { length: 100 * source.length, width: 100 * source.length, height: 100 * source.length }
-    const oriented = source.catalog ? source.mesh : place(source.mesh, { ...base, tunnel: far, inletClearance: 0 })
+    const mesh = source.catalog ? source.mesh : place(source.mesh, { ...base, tunnel: far, inletClearance: 0 })
+    return windAngle === 0 ? mesh : yaw(mesh, windAngle)
+  }, [source, windAngle])
+
+  const setup = useMemo(() => {
+    if (!oriented) return null
     const size = sizeOf(oriented)
-    const p = symPlan(size, quality, symmetry)
-    const placed = source.catalog ? translate(oriented, p) : place(source.mesh, { ...base, tunnel: p.tunnel, inletClearance: p.clearance })
+    const p = symPlan(size, quality, symmetry && windAngle % 180 === 0)
+    const placed = translate(oriented, p)
     return { placed, size, plan: p }
-  }, [source, quality, symmetry])
+  }, [oriented, quality, symmetry, windAngle])
 
   useEffect(() => {
-    if (!setup || !symmetry) { setSymmetric(null); return }
+    if (!setup || !source || windAngle % 180 !== 0) {
+      setSymmetric(null)
+      return
+    }
     const sym = isSymmetric(setup.placed, setup.plan.grid)
     setSymmetric(sym)
-    if (!sym) setSymmetry(false)
-  }, [setup, symmetry])
+    // Solo se elige por defecto al cambiar de modelo; después manda la casilla del usuario.
+    if (checkedSource.current !== source) {
+      checkedSource.current = source
+      setSymmetry(sym)
+    }
+  }, [setup, source, windAngle])
 
   /** Piezas conexas del modelo, memoizadas. */
   const parts = useMemo(() => (source ? splitParts(source.mesh) : { ids: new Uint16Array(0), count: 0 }), [source])
@@ -415,7 +434,7 @@ export default function App() {
         setStatus(st)
         if (st.state === 'failed') {
           setPhase('error')
-          setError(st.error || 'la simulación falló')
+          setError(st.error || 'simulation failed')
           return
         }
         if (st.state === 'done') {
@@ -509,7 +528,7 @@ export default function App() {
       if (ext === 'stl') mesh = parseStl(await file.arrayBuffer())
       else if (ext === 'obj') mesh = parseObj(await file.text())
       else if (ext === 'glb') mesh = await parseGlb(await file.arrayBuffer())
-      else throw new Error('Formato no admitido: usa STL, OBJ o GLB.')
+      else throw new Error('Unsupported format: use STL, OBJ or GLB.')
       const d = sizeOf(mesh)
       // Muchos STL vienen en milímetros: si la pieza mide más de 50 unidades, se asume que son mm.
       // El largo es editable después en el rail.
@@ -579,12 +598,12 @@ export default function App() {
   /** Pista cuando el motor falla por memoria de GPU. */
   function memHint(msg: string): string {
     const m = msg.toLowerCase()
-    const isMem = /mem|vram|cuda|out of memory|no cabe|insuficiente|falló/.test(m)
+    const isMem = /mem|vram|cuda|out of memory|no cabe|insuficiente|falló|failed/.test(m)
     if (!isMem) return msg
     const order: Quality[] = ['rapido', 'estandar', 'fino', 'ultra']
     const i = order.indexOf(quality)
-    const bajo = i > 0 ? QUALITY[order[i - 1]].label : QUALITY.rapido.label
-    return `${msg}\n\nPrueba el modo "${bajo}" o activa la simetría del modelo para reducir a la mitad el tiempo y la memoria de GPU.`
+    const lower = i > 0 ? QUALITY[order[i - 1]].label : QUALITY.rapido.label
+    return `${msg}\n\nTry "${lower}" or enable model symmetry to halve GPU time and memory.`
   }
 
   const result = job && rows.length ? coefficients(rows, U_LATTICE, job.area) : null
@@ -627,33 +646,32 @@ export default function App() {
       <header>
         <div className="brand-block">
           <span className="brand">Sotavento</span>
-          <span className="brand-tag">túnel de viento · LBM</span>
         </div>
         <span className="meta">
           <i
             className={`dot${phase === 'running' ? ' on' : phase === 'done' ? ' done' : phase === 'error' ? ' err' : ''}`}
             aria-hidden="true"
           />
-          <span className="meta-text">{gpu || 'motor local no disponible'}</span>
+          <span className="meta-text">{gpu || 'engine offline'}</span>
           {vramFree !== null && vramTotal !== null && (
-            <span className="meta-vram">
-              · {es(vramFree / 2 ** 30, 1)} GB libre de {es(vramTotal / 2 ** 30, 1)} GB
+            <span className="meta-vram" title="Free / total VRAM">
+              · {es(vramFree / 2 ** 30, 1)} / {es(vramTotal / 2 ** 30, 1)} GB
             </span>
           )}
         </span>
       </header>
 
       <aside className="rail">
-        <Collapsible title="Modelo" open>
+        <Collapsible title="Model" open>
           <select
             value={source?.catalog ? entryId : source ? '__upload' : ''}
             onChange={(e) => void pick(e.target.value)}
-            aria-label="Modelo del catálogo"
+            aria-label="Catalog model"
           >
-            <option value="">Catálogo…</option>
-            {source && !source.catalog && <option value="__upload">Subido · {source.name}</option>}
+            <option value="">Catalog…</option>
+            {source && !source.catalog && <option value="__upload">Uploaded · {source.name}</option>}
             {grouped.map(({ category, entries }) => (
-              <optgroup key={category} label={category}>
+              <optgroup key={category} label={categoryLabel(category)}>
                 {entries.map((e) => (
                   <option key={e.id} value={e.id}>{e.name}</option>
                 ))}
@@ -661,13 +679,13 @@ export default function App() {
             ))}
           </select>
           <label className="link">
-            Subir STL, OBJ o GLB
+            Upload STL, OBJ or GLB
             <input type="file" className="sr-only" accept=".stl,.obj,.glb" onChange={(e) => void onFile(e)} />
           </label>
           {source && !source.catalog && (
             <div className="grid3">
               <label>
-                Largo (m)
+                Length (m)
                 <input
                   type="number"
                   min={0.01}
@@ -678,7 +696,7 @@ export default function App() {
                 />
               </label>
               <label>
-                Arriba
+                Up
                 <select value={source.up} disabled={busy} onChange={(e) => setSource({ ...source, up: Number(e.target.value) as Axis })}>
                   {AXES.map((a, i) => (
                     <option key={a} value={i}>{a}</option>
@@ -686,7 +704,7 @@ export default function App() {
                 </select>
               </label>
               <label>
-                Nariz
+                Nose
                 <select value={source.nose} disabled={busy} onChange={(e) => setSource({ ...source, nose: Number(e.target.value) as Axis })}>
                   {AXES.map((a, i) => (
                     <option key={a} value={i}>{a}</option>
@@ -695,15 +713,10 @@ export default function App() {
               </label>
             </div>
           )}
-          {p && (
-            <p className="note">
-              Túnel {fmtLen(p.tunnel.length)} × {fmtLen(p.tunnel.width)} × {fmtLen(p.tunnel.height)}
-            </p>
-          )}
           {entry && source?.catalog && (
             <div className="attribution">
               <p className="note">
-                {entry.author} · {entry.license}
+                {entry.author.replace('(IA)', '(AI)')} · {entry.license}
               </p>
               <a
                 href={entry.source}
@@ -711,17 +724,17 @@ export default function App() {
                 rel="noopener noreferrer"
                 className="source-link"
               >
-                Ver fuente original ↗
+                Source ↗
               </a>
             </div>
           )}
         </Collapsible>
 
-        <Collapsible title="Calidad" open>
+        <Collapsible title="Quality" open>
           <div className="seg">
             {(Object.keys(QUALITY) as Quality[]).map((q) => {
-              const cabe = setup?.size ? plan(setup.size, q, symmetry).gigabytes * 2 ** 30 <= (vramFree ?? Infinity) : true
-              const sobre = !cabe && setup?.size ? `No cabe en la memoria libre de GPU (${es(plan(setup.size, q, symmetry).gigabytes, 1)} GB)` : undefined
+              const cabe = setup?.size ? plan(setup.size, q, symmetry && symmetryAllowed).gigabytes * 2 ** 30 <= (vramFree ?? Infinity) : true
+              const sobre = !cabe && setup?.size ? `Doesn't fit free GPU memory (${es(plan(setup.size, q, symmetry && symmetryAllowed).gigabytes, 1)} GB)` : undefined
               return (
                 <button
                   key={q}
@@ -735,51 +748,45 @@ export default function App() {
               )
             })}
           </div>
-          {setup && (Object.keys(QUALITY) as Quality[]).some((q) => plan(setup.size, q, symmetry).gigabytes * 2 ** 30 > (vramFree ?? Infinity)) && (
-            <p className="note">Los modos atenuados no caben en la VRAM libre de la GPU.</p>
-          )}
           <label className="row check-row">
             <input
               type="checkbox"
-              checked={symmetry && symmetric !== false}
+              checked={symmetry && symmetryAllowed}
               onChange={() => setSymmetry(!symmetry)}
-              disabled={symmetric === false || busy}
+              disabled={busy || !symmetryAllowed}
             />
             <span>
-              Simetría del modelo <span className="hint">· mitad de tiempo y memoria</span>
-              {symmetric === false && <span className="hint"> · no disponible para este modelo</span>}
+              Model symmetry
+              {!symmetryAllowed && <span className="hint"> · 0°/180° only</span>}
+              {symmetryAllowed && symmetric === false && <span className="hint"> · mirrors one half</span>}
             </span>
           </label>
           <div className="choice-list" role="radiogroup" aria-labelledby="storage-label">
-            <span className="field-label" id="storage-label">Precisión numérica</span>
+            <span className="field-label" id="storage-label">Precision</span>
             <label>
               <input type="radio" name="storage" value={0} checked={storage === 0} onChange={() => setStorage(0)} />
               <span>
-                float32 <span className="hint">· VRAM completa · error Cd ≤ 8,7 %</span>
+                float32 <span className="hint">· ±8.7 % Cd</span>
               </span>
             </label>
             <label>
               <input type="radio" name="storage" value={1} checked={storage === 1} onChange={() => setStorage(1)} />
               <span>
-                half <span className="hint">· mitad de VRAM · Cd ~4–5 % más alto</span>
+                half <span className="hint">· half VRAM · +4–5 % Cd</span>
               </span>
             </label>
           </div>
           {p && (
             <p className="note">
-              Vóxel {Math.round(p.grid.voxel * 1000)} mm ·{' '}
-              {p.cells >= 1e6 ? `${es(p.cells / 1e6, 1)} M` : `${Math.round(p.cells / 1000)} k`} celdas · precisión Cd {QUALITY[quality].precision}
-              <br />
+              {Math.round(p.grid.voxel * 1000)} mm voxel ·{' '}
+              {p.cells >= 1e6 ? `${es(p.cells / 1e6, 1)} M` : `${Math.round(p.cells / 1000)} k`} cells ·{' '}
               {p.gigabytes >= 0.1 ? `${es(p.gigabytes, 1)} GB` : `${Math.max(1, Math.round(p.gigabytes * 1024))} MB`} · ≈{' '}
               {p.seconds < 1 ? '< 1 s' : formatDuration(p.seconds)}
-              {vramFree !== null && p.gigabytes * 2 ** 30 > vramFree
-                ? ` · no cabe en la memoria libre (${es(vramFree / 2 ** 30, 1)} GB)`
-                : ''}
             </p>
           )}
         </Collapsible>
 
-        <Collapsible title="Viento" open>
+        <Collapsible title="Wind" open>
           <div className="seg">
             {(Object.keys(WIND) as Wind[]).map((w) => (
               <button key={w} aria-pressed={wind === w} onClick={() => setWind(w)}>
@@ -787,12 +794,23 @@ export default function App() {
               </button>
             ))}
           </div>
-          <p className="note">
-            Re {re ?? '—'} · el de un objeto real sería 10⁶ o más: la rejilla no da para tanto
-          </p>
+          <div className="row">
+            <span>Angle</span>
+            <input
+              type="range"
+              min={-180}
+              max={180}
+              step={5}
+              value={windAngle}
+              onChange={(e) => setWindAngle(Number(e.target.value))}
+              disabled={busy}
+              aria-label="Wind angle in degrees"
+            />
+            <span className="angle-value">{windAngle > 0 ? `+${windAngle}°` : `${windAngle}°`}</span>
+          </div>
         </Collapsible>
 
-        <Collapsible title="Vista" open>
+        <Collapsible title="View" open>
           <div className="seg">
             {FIELDS.map(([k, label]) => (
               <button key={k} aria-pressed={field === k} onClick={() => setField(k)}>
@@ -810,13 +828,13 @@ export default function App() {
           {smoke === 'rake' && (
             <>
               <div className="row">
-                <span>Columnas de humo</span>
+                <span>Columns</span>
                 <div className="seg columns">
                   {[1, 3, 5, 7].map((n) => (
                     <button
                       key={n}
                       aria-pressed={rakes.columns === n}
-                      aria-label={`${n} ${n === 1 ? 'columna' : 'columnas'} de humo`}
+                      aria-label={`${n} smoke ${n === 1 ? 'column' : 'columns'}`}
                       onClick={() => setRakes({ ...rakes, columns: n })}
                     >
                       {n}
@@ -825,7 +843,7 @@ export default function App() {
                 </div>
               </div>
               <div className="row">
-                <span>Posición lateral</span>
+                <span>Offset</span>
                 <input
                   type="range"
                   min={0.1}
@@ -833,11 +851,11 @@ export default function App() {
                   step={0.01}
                   value={rakes.offset}
                   onChange={(e) => setRakes({ ...rakes, offset: Number(e.target.value) })}
-                  aria-label="Posición lateral de las columnas de humo"
+                  aria-label="Smoke columns offset"
                 />
               </div>
               <div className="row">
-                <span>Altura</span>
+                <span>Height</span>
                 <input
                   type="range"
                   min={0.2}
@@ -845,53 +863,47 @@ export default function App() {
                   step={0.01}
                   value={rakes.height}
                   onChange={(e) => setRakes({ ...rakes, height: Number(e.target.value) })}
-                  aria-label="Altura de las columnas de humo"
+                  aria-label="Smoke columns height"
                 />
               </div>
             </>
           )}
           <div className="row">
-            <span>Plano de corte</span>
-            <button className="toggle" aria-pressed={slice !== null} aria-label="Mostrar el plano de corte" onClick={() => setSlice(slice === null ? 0.5 : null)} />
+            <span>Slice plane</span>
+            <button className="toggle" aria-pressed={slice !== null} aria-label="Toggle slice plane" onClick={() => setSlice(slice === null ? 0.5 : null)} />
           </div>
           {slice !== null && (
             <>
               <div className="row">
-                <span>Eje del corte</span>
-                <select value={sliceAxis} onChange={(e) => setSliceAxis(Number(e.target.value) as 0 | 1 | 2)} aria-label="Eje del plano de corte">
+                <span>Axis</span>
+                <select value={sliceAxis} onChange={(e) => setSliceAxis(Number(e.target.value) as 0 | 1 | 2)} aria-label="Slice axis">
                   {AXES.map((a, i) => (
                     <option key={a} value={i}>{a}</option>
                   ))}
                 </select>
               </div>
-              <input type="range" min={0} max={1} step={0.01} value={slice} onChange={(e) => setSlice(Number(e.target.value))} aria-label="Posición del plano" />
+              <input type="range" min={0} max={1} step={0.01} value={slice} onChange={(e) => setSlice(Number(e.target.value))} aria-label="Slice position" />
             </>
           )}
           <div className="actions">
-            <button className="ghost" onClick={reframe} aria-label="Encuadrar el modelo en el visor">
-              Encuadrar
+            <button className="ghost" onClick={reframe} aria-label="Frame model">
+              Frame
             </button>
-            <button className="ghost" onClick={toggleFullscreen} aria-label="Pantalla completa">
-              Pantalla completa
+            <button className="ghost" onClick={toggleFullscreen} aria-label="Fullscreen">
+              Fullscreen
             </button>
           </div>
-          <p className="help">{FIELD_NOTE[field]}</p>
         </Collapsible>
 
         {source && parts.count > 0 && (
           <Collapsible title="Material">
-            <p className="help">
-              Cada pieza conexa del modelo lleva su propio material; la pieza 1 es la más grande (en un
-              coche, la carrocería). El visor pinta con el material cuando desactivas el modo presión.
-              Los materiales se guardan con el modelo y se recuperan al volver a elegirlo.
-            </p>
             <label className="mat-toggle">
               <input
                 type="checkbox"
                 checked={surfaceMode === 'material'}
                 onChange={() => setSurfaceMode(surfaceMode === 'pressure' ? 'material' : 'pressure')}
               />
-              <span>Pintar con materiales <span className="hint">· si no, colormap de presión</span></span>
+              <span>Paint with materials</span>
             </label>
             <div className="mat-list">
               {Array.from({ length: parts.count }, (_, i) => i).map((partId) => {
@@ -909,10 +921,7 @@ export default function App() {
                 }
                 return (
                   <div key={partId} className="mat-item">
-                    <span className="mat-name">
-                      Pieza {partId + 1}
-                      {partId === 0 && <span className="mat-hint"> · la mayor</span>}
-                    </span>
+                    <span className="mat-name">Part {partId + 1}</span>
                     <select
                       className="mat-select"
                       value={mat.id}
@@ -921,7 +930,7 @@ export default function App() {
                         if (!next) return
                         save({ ...next })
                       }}
-                      aria-label={`Material de la pieza ${partId + 1}`}
+                      aria-label={`Part ${partId + 1} material`}
                     >
                       {MATERIAL_PRESETS.map((m) => (
                         <option key={m.id} value={m.id}>{m.name}</option>
@@ -934,54 +943,28 @@ export default function App() {
                       onChange={(e) => {
                         save({ ...mat, color: e.target.value })
                       }}
-                      aria-label={`Color de la pieza ${partId + 1}`}
+                      aria-label={`Part ${partId + 1} color`}
                     />
                   </div>
                 )
               })}
             </div>
-            <p className="note">
-              {parts.count} pieza{parts.count !== 1 ? 's' : ''} detectada{parts.count !== 1 ? 's' : ''} ·
-              materiales guardados con el modelo
-            </p>
           </Collapsible>
         )}
 
-        <Collapsible title="Qué estás viendo">
-          <p className="help">
-            Velocidad: muestra a qué velocidad se mueve el aire en cada punto. La banda oscura que deja el
-            modelo es la estela, aire que pierde velocidad por la fricción y la forma del cuerpo.
-          </p>
-          <p className="help">
-            Presión: donde el aire choca contra el modelo se frena y sube (rojo en la cara al viento). Donde
-            se acelera, en los bordes y la estela, baja (azul).
-          </p>
-          <p className="help">
-            Vorticidad: mide el giro del aire. Aparece en los bordes de la estela y donde el flujo se separa
-            del cuerpo, señal de turbulencia.
-          </p>
-          <p className="help">
-            Humo: partículas que siguen el flujo para hacer visibles las líneas de corriente y la estela.
-          </p>
-          <p className="note">
-            Glosario: Cd, coeficiente de resistencia (cuánto frena el aire al modelo). Cl, coeficiente de
-            carga (fuerza vertical). Re, número de Reynolds (relación entre inercia y viscosidad). Estela,
-            zona de aire turbulento y lento que deja el modelo al pasar.
-          </p>
-        </Collapsible>
         <section className="sticky">
-          <h2>Simulación</h2>
+          <h2>Simulation</h2>
           <button className="go" onClick={() => void simulate()} disabled={!setup || busy}>
-            {phase === 'running' ? 'Simulando' : phase === 'voxelizing' ? 'Voxelizando' : 'Simular'}
+            {phase === 'running' ? 'Running' : phase === 'voxelizing' ? 'Voxelizing' : 'Simulate'}
           </button>
-          {!setup && !error && <p className="note">Elige un modelo para poder simular.</p>}
-          {(phase === 'running' || phase === 'voxelizing') && (
+          {!setup && !error && <p className="note">Select a model to simulate.</p>}
+          {busy && (
             <button
               className="ghost"
               onClick={() => void stop()}
-              aria-label={phase === 'voxelizing' ? 'Cancelar la voxelización en curso' : 'Cancelar la simulación en curso'}
+              aria-label={phase === 'voxelizing' ? 'Cancel voxelization' : 'Cancel simulation'}
             >
-              Cancelar
+              Cancel
             </button>
           )}
           {phase === 'voxelizing' && (
@@ -989,43 +972,42 @@ export default function App() {
               <div
                 className="bar"
                 role="progressbar"
-                aria-label="Progreso de voxelización"
+                aria-label="Voxelization progress"
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={Math.round(progress * 100)}
               >
                 <div className="bar-fill" style={{ width: `${Math.round(progress * 100)}%` }} />
               </div>
-              <p className="bar-label">Voxelizando… {Math.round(progress * 100)} %</p>
+              <p className="bar-label">Voxelizing… {Math.round(progress * 100)} %</p>
             </div>
           )}
-          {status && phase !== 'idle' && (
+          {status && (phase === 'running' || phase === 'voxelizing') && (
             <div className="bar-wrap">
               <div
                 className="bar"
                 role="progressbar"
-                aria-label="Progreso de la simulación"
+                aria-label="Simulation progress"
                 aria-valuemin={0}
                 aria-valuemax={Math.max(1, status.steps)}
                 aria-valuenow={status.step}
               >
                 <div className="bar-fill" style={{ width: `${(100 * status.step) / Math.max(1, status.steps)}%` }} />
               </div>
-              <p className="bar-label">Paso {status.step} de {status.steps} · {Math.round(status.mlups)} MLUPS · ETA: {eta ? formatDuration(eta) : '—'}</p>
+              <p className="bar-label">Step {status.step} / {status.steps} · {Math.round(status.mlups)} MLUPS · ETA {eta ? formatDuration(eta) : '—'}</p>
             </div>
           )}
           {error && <p className="error" role="alert">{error}</p>}
         </section>
 
         {result && job && (
-          <Collapsible title="Resultado" open id="resultado">
+          <Collapsible title="Result" open id="resultado">
             <CdChart rows={rows} area={job.area} />
             {cv && (
               <p className="result-note">
-                Convergencia: {cv.stable ? 'estable' : 'estabilizándose'} · Cd {es(cv.cd, 3)} · variación ±{es(cv.variation, 3)} en los últimos intervalos
+                {cv.stable ? 'Stable' : 'Converging'} · Cd {es(cv.cd, 3)} ±{es(cv.variation, 3)}
               </p>
             )}
-            <p className="result-note">{phase === 'done' ? 'Media del último tramo de la simulación.' : 'Media provisional: el flujo aún se está desarrollando.'}</p>
           </Collapsible>
         )}
       </aside>
@@ -1034,19 +1016,19 @@ export default function App() {
         <canvas ref={canvas} />
         {source && p && (
           <div className="caption">
-            {source.name} · Re {re ?? '—'} · vóxel {Math.round(p.grid.voxel * 1000)} mm · modo{' '}
-            {surfaceMode === 'pressure' ? 'presión' : 'material'}
+            {source.name} · Re {re ?? '—'} · {Math.round(p.grid.voxel * 1000)} mm
+            {windAngle !== 0 ? ` · yaw ${windAngle > 0 ? '+' : ''}${windAngle}°` : ''}
           </div>
         )}
         {!source && !glError && (
           <div className="empty">
-            <p className="empty-title">Elige un modelo</p>
-            <p className="empty-note">Del catálogo o sube un STL, OBJ o GLB en el panel «Modelo».</p>
+            <p className="empty-title">Select a model</p>
+            <p className="empty-note">Catalog or STL / OBJ / GLB</p>
           </div>
         )}
         {glError && (
           <div className="empty" role="alert">
-            <p className="empty-title">Visor no disponible</p>
+            <p className="empty-title">Viewer unavailable</p>
             <p className="empty-note">{glError}</p>
           </div>
         )}
@@ -1064,7 +1046,7 @@ export default function App() {
         )}
         {slice !== null && result && (
           <div className="legend">
-            <div className="legend-title">{field === 'pressure' ? 'Presión (Cp)' : field === 'speed' ? 'Velocidad (u/u_in)' : 'Vorticidad |∇×u|'}</div>
+            <div className="legend-title">{field === 'pressure' ? 'Pressure (Cp)' : field === 'speed' ? 'Speed (u/u∞)' : 'Vorticity |∇×u|'}</div>
             <div className="ramp" style={{ background: cssGradient(field) }} />
             <div className="marks">
               {[RANGE[field][0], (RANGE[field][0] + RANGE[field][1]) / 2, RANGE[field][1]].map((v, i) => (

@@ -100,19 +100,19 @@ function parseStlAscii(text: string): Mesh {
     while (p < j && text.charCodeAt(p) <= 32) p++
     if (j - p >= 6 && text.startsWith('vertex', p)) {
       const k = readNumbers(text, p + 6, j, nums, 3)
-      if (k !== 3) throw new Error(`STL ASCII: línea «vertex» con ${k} coordenadas`)
+      if (k !== 3) throw new Error(`STL ASCII: "vertex" line with ${k} coordinates`)
       pos.push(nums[0], nums[1], nums[2])
     }
     i = j + 1
   }
-  if (pos.length === 0) throw new Error('STL ASCII: no se ha encontrado ningún triángulo')
-  if (pos.length % 9 !== 0) throw new Error('STL ASCII: el número de vértices no es múltiplo de 3')
+  if (pos.length === 0) throw new Error('STL ASCII: no triangles found')
+  if (pos.length % 9 !== 0) throw new Error('STL ASCII: vertex count is not a multiple of 3')
   return weldSoup(new Float32Array(pos))
 }
 
 /** STL binario o ASCII (se distinguen por el tamaño exacto del fichero y por el texto). */
 export function parseStl(buf: ArrayBuffer): Mesh {
-  if (buf.byteLength < 84) throw new Error('STL: fichero demasiado corto')
+  if (buf.byteLength < 84) throw new Error('STL: file too short')
   const view = new DataView(buf)
   const n = view.getUint32(80, true)
   // Binario: el tamaño cuadra exactamente con el número de triángulos de la cabecera.
@@ -132,7 +132,7 @@ export function parseStl(buf: ArrayBuffer): Mesh {
   }
   // Binario con la cabecera mal: se usa el número de triángulos si cabe.
   if (n > 0 && 84 + 50 * n <= buf.byteLength) return parseStlBinary(view, n)
-  throw new Error('STL: no se reconoce el formato (ni binario ni ASCII)')
+  throw new Error('STL: unrecognized format (neither binary nor ASCII)')
 }
 
 // ───────────────────────────────── OBJ ─────────────────────────────────
@@ -159,7 +159,7 @@ export function parseObj(text: string): Mesh {
       const c2 = p + 1 < j ? text.charCodeAt(p + 1) : 32
       if (c === 118 /* v */ && c2 <= 32) {
         const k = readNumbers(text, p + 2, j, nums, 3)
-        if (k !== 3) throw new Error(`OBJ: línea «v» con ${k} coordenadas`)
+        if (k !== 3) throw new Error(`OBJ: "v" line with ${k} coordinates`)
         positions.push(nums[0], nums[1], nums[2])
       } else if (c === 102 /* f */ && c2 <= 32) {
         poly.length = 0
@@ -174,7 +174,7 @@ export function parseObj(text: string): Mesh {
           while (slash < e && text.charCodeAt(slash) !== 47 /* / */) slash++
           let vi = Number(text.slice(q, slash))
           if (!Number.isInteger(vi) || vi === 0) {
-            throw new Error(`OBJ: índice de cara no válido «${text.slice(q, e)}»`)
+            throw new Error(`OBJ: invalid face index "${text.slice(q, e)}"`)
           }
           if (vi < 0) vi = positions.length / 3 + vi + 1 // relativo al final
           poly.push(vi - 1)
@@ -186,9 +186,9 @@ export function parseObj(text: string): Mesh {
     i = j + 1
   }
   const nv = positions.length / 3
-  if (indices.length === 0) throw new Error('OBJ: no se ha encontrado ninguna cara')
+  if (indices.length === 0) throw new Error('OBJ: no faces found')
   for (const vi of indices) {
-    if (vi < 0 || vi >= nv) throw new Error(`OBJ: la cara usa el vértice ${vi + 1}, pero solo hay ${nv}`)
+    if (vi < 0 || vi >= nv) throw new Error(`OBJ: face uses vertex ${vi + 1}, but there are only ${nv}`)
   }
   return { positions: new Float32Array(positions), indices: new Uint32Array(indices) }
 }
@@ -312,31 +312,31 @@ function det3(m: Mat4): number {
 
 /** Devuelve el bufferView si se puede leer tal cual, sin descompresión. */
 function plainBufferView(bv: GltfBufferView | undefined, what: string): GltfBufferView {
-  if (!bv) throw new Error(`GLB: ${what} no tiene bufferView`)
-  if (bv.extensions?.[MESHOPT]) throw new Error('GLB con compresión meshopt: no soportado')
+  if (!bv) throw new Error(`GLB: ${what} has no bufferView`)
+  if (bv.extensions?.[MESHOPT]) throw new Error('GLB with meshopt compression: not supported')
   return bv
 }
 
 /** Lee un accessor como float64 (con la normalización de enteros que indica glTF). */
 function readFloats(gltf: Gltf, bin: ArrayBuffer, index: number, expectSize: number): Float64Array {
   const acc = gltf.accessors?.[index]
-  if (!acc) throw new Error(`GLB: falta el accessor ${index}`)
-  if (acc.sparse) throw new Error('GLB: los accessors dispersos (sparse) no están soportados')
+  if (!acc) throw new Error(`GLB: missing accessor ${index}`)
+  if (acc.sparse) throw new Error('GLB: sparse accessors are not supported')
   const size = TYPE_SIZE[acc.type]
   if (size !== expectSize) {
-    throw new Error(`GLB: el accessor ${index} es ${acc.type} y se esperaba un tamaño ${expectSize}`)
+    throw new Error(`GLB: accessor ${index} is ${acc.type} and size ${expectSize} was expected`)
   }
-  const bv = plainBufferView(gltf.bufferViews?.[acc.bufferView ?? -1], `el accessor ${index}`)
-  if ((bv.buffer ?? 0) !== 0) throw new Error('GLB: solo se admite el buffer 0 (el del propio fichero)')
+  const bv = plainBufferView(gltf.bufferViews?.[acc.bufferView ?? -1], `accessor ${index}`)
+  if ((bv.buffer ?? 0) !== 0) throw new Error('GLB: only buffer 0 (the one in the file itself) is supported')
   const comp = acc.componentType
   const csize = COMPONENT_BYTES[comp]
-  if (!csize) throw new Error(`GLB: tipo de componente ${comp} desconocido`)
+  if (!csize) throw new Error(`GLB: unknown component type ${comp}`)
   const count = acc.count
   const stride = bv.byteStride ?? size * csize
   const base = (bv.byteOffset ?? 0) + (acc.byteOffset ?? 0)
   const need = count > 0 ? (count - 1) * stride + size * csize : 0
   if (base < 0 || base + need > bin.byteLength) {
-    throw new Error(`GLB: el accessor ${index} se sale del bloque binario`)
+    throw new Error(`GLB: accessor ${index} runs past the binary chunk`)
   }
   const view = new DataView(bin, base, need)
   const out = new Float64Array(count * size)
@@ -379,20 +379,20 @@ function readFloats(gltf: Gltf, bin: ArrayBuffer, index: number, expectSize: num
 /** Lee un accessor de índices (SCALAR) como uint32. */
 function readIndices(gltf: Gltf, bin: ArrayBuffer, index: number): Uint32Array {
   const acc = gltf.accessors?.[index]
-  if (!acc) throw new Error(`GLB: falta el accessor de índices ${index}`)
-  if (acc.sparse) throw new Error('GLB: los accessors dispersos (sparse) no están soportados')
-  if (acc.type !== 'SCALAR') throw new Error(`GLB: el accessor de índices ${index} no es SCALAR`)
-  const bv = plainBufferView(gltf.bufferViews?.[acc.bufferView ?? -1], `el accessor de índices ${index}`)
-  if ((bv.buffer ?? 0) !== 0) throw new Error('GLB: solo se admite el buffer 0 (el del propio fichero)')
+  if (!acc) throw new Error(`GLB: missing index accessor ${index}`)
+  if (acc.sparse) throw new Error('GLB: sparse accessors are not supported')
+  if (acc.type !== 'SCALAR') throw new Error(`GLB: index accessor ${index} is not SCALAR`)
+  const bv = plainBufferView(gltf.bufferViews?.[acc.bufferView ?? -1], `index accessor ${index}`)
+  if ((bv.buffer ?? 0) !== 0) throw new Error('GLB: only buffer 0 (the one in the file itself) is supported')
   const comp = acc.componentType
   const csize = COMPONENT_BYTES[comp]
-  if (!csize || comp === 5126) throw new Error(`GLB: índices con tipo de componente ${comp} no válidos`)
+  if (!csize || comp === 5126) throw new Error(`GLB: invalid index component type ${comp}`)
   const count = acc.count
   const stride = bv.byteStride ?? csize
   const base = (bv.byteOffset ?? 0) + (acc.byteOffset ?? 0)
   const need = count > 0 ? (count - 1) * stride + csize : 0
   if (base < 0 || base + need > bin.byteLength) {
-    throw new Error(`GLB: el accessor de índices ${index} se sale del bloque binario`)
+    throw new Error(`GLB: index accessor ${index} runs past the binary chunk`)
   }
   const view = new DataView(bin, base, need)
   const out = new Uint32Array(count)
@@ -409,7 +409,7 @@ function readIndices(gltf: Gltf, bin: ArrayBuffer, index: number): Uint32Array {
         out[i] = view.getUint8(o)
         break
       default:
-        throw new Error(`GLB: índices con tipo de componente ${comp} no válidos`)
+        throw new Error(`GLB: invalid index component type ${comp}`)
     }
   }
   return out
@@ -434,11 +434,11 @@ function rootNodes(gltf: Gltf): number[] {
  * se decodifican con el decodificador Draco vendorizado. meshopt sigue sin soportarse.
  */
 export async function parseGlb(buf: ArrayBuffer): Promise<Mesh> {
-  if (buf.byteLength < 20) throw new Error('GLB: fichero demasiado corto')
+  if (buf.byteLength < 20) throw new Error('GLB: file too short')
   const view = new DataView(buf)
-  if (view.getUint32(0, true) !== 0x46546c67) throw new Error('GLB: falta la firma «glTF»')
+  if (view.getUint32(0, true) !== 0x46546c67) throw new Error('GLB: missing "glTF" signature')
   const version = view.getUint32(4, true)
-  if (version !== 2) throw new Error(`GLB: versión ${version} no soportada (solo la 2)`)
+  if (version !== 2) throw new Error(`GLB: version ${version} not supported (only 2)`)
   const total = Math.min(view.getUint32(8, true), buf.byteLength)
 
   let gltf: Gltf | null = null
@@ -448,7 +448,7 @@ export async function parseGlb(buf: ArrayBuffer): Promise<Mesh> {
     const len = view.getUint32(offset, true)
     const type = view.getUint32(offset + 4, true)
     const start = offset + 8
-    if (start + len > buf.byteLength) throw new Error('GLB: un bloque se sale del fichero')
+    if (start + len > buf.byteLength) throw new Error('GLB: a chunk runs past the end of the file')
     if (type === 0x4e4f534a) {
       gltf = JSON.parse(new TextDecoder('utf-8').decode(new Uint8Array(buf, start, len))) as Gltf
     } else if (type === 0x004e4942) {
@@ -456,13 +456,13 @@ export async function parseGlb(buf: ArrayBuffer): Promise<Mesh> {
     }
     offset = start + len
   }
-  if (!gltf) throw new Error('GLB: no hay bloque JSON')
-  if (!bin) throw new Error('GLB: no hay bloque binario (la geometría no está en el fichero)')
+  if (!gltf) throw new Error('GLB: no JSON chunk')
+  if (!bin) throw new Error('GLB: no binary chunk (the geometry is not in the file)')
   // La compresión meshopt cambia los bytes de la geometría: sin decodificador no hay nada
   // que leer, así que se avisa antes de tocar ningún accessor. Draco sí se decodifica más
   // abajo cuando se encuentra una primitiva con KHR_draco_mesh_compression.
   if (gltf.extensionsRequired?.includes(MESHOPT)) {
-    throw new Error('GLB con compresión meshopt: no soportado')
+    throw new Error('GLB with meshopt compression: not supported')
   }
 
   const nodes = gltf.nodes ?? []
@@ -483,7 +483,7 @@ export async function parseGlb(buf: ArrayBuffer): Promise<Mesh> {
 
     if (node.mesh === undefined) continue
     const mesh = meshes[node.mesh]
-    if (!mesh) throw new Error(`GLB: el nodo ${ni} apunta a la malla ${node.mesh}, que no existe`)
+    if (!mesh) throw new Error(`GLB: node ${ni} points to mesh ${node.mesh}, which does not exist`)
     const flip = det3(world) < 0 // nodo espejado: se invierte el sentido de los triángulos
     for (const prim of mesh.primitives ?? []) {
       const mode = prim.mode ?? 4
@@ -521,7 +521,7 @@ export async function parseGlb(buf: ArrayBuffer): Promise<Mesh> {
         )
       }
       for (let v = 0; v < src.length; v++) {
-        if (src[v] >= nv) throw new Error(`GLB: índice ${src[v]} fuera de rango (la malla tiene ${nv} vértices)`)
+        if (src[v] >= nv) throw new Error(`GLB: index ${src[v]} out of range (the mesh has ${nv} vertices)`)
       }
       const push = (a: number, b: number, c: number) => {
         if (flip) indices.push(base + a, base + c, base + b)
@@ -542,7 +542,7 @@ export async function parseGlb(buf: ArrayBuffer): Promise<Mesh> {
     }
   }
 
-  if (indices.length === 0) throw new Error('GLB: no se ha encontrado ninguna malla con triángulos')
+  if (indices.length === 0) throw new Error('GLB: no mesh with triangles found')
   return { positions: new Float32Array(positions), indices: new Uint32Array(indices) }
 }
 
@@ -553,8 +553,8 @@ async function decodeDracoPrimitive(
   draco: { bufferView: number },
 ): Promise<{ positions: Float64Array; indices: Uint32Array }> {
   const bv = gltf.bufferViews?.[draco.bufferView]
-  if (!bv) throw new Error('GLB: el bufferView de Draco no existe')
-  if ((bv.buffer ?? 0) !== 0) throw new Error('GLB: solo se admite el buffer 0 (el del propio fichero)')
+  if (!bv) throw new Error('GLB: the Draco bufferView does not exist')
+  if ((bv.buffer ?? 0) !== 0) throw new Error('GLB: only buffer 0 (the one in the file itself) is supported')
   const base = bv.byteOffset ?? 0
   const bytes = new Uint8Array(bin, base, bv.byteLength)
   return decodeDracoMesh(bytes)

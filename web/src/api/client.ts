@@ -100,7 +100,7 @@ export const api = {
 }
 
 export function parseSnapshot(buf: ArrayBuffer): Snapshot {
-  if (buf.byteLength < 24) throw new Error(`snapshot no válido: ${buf.byteLength} bytes`)
+  if (buf.byteLength < 24) throw new Error(`invalid snapshot: ${buf.byteLength} bytes`)
   const head = new DataView(buf, 0, 24)
   const magic = String.fromCharCode(head.getUint8(0), head.getUint8(1), head.getUint8(2), head.getUint8(3))
   const version = head.getUint32(4, true)
@@ -110,7 +110,7 @@ export function parseSnapshot(buf: ArrayBuffer): Snapshot {
   const step = head.getUint32(20, true)
   const n = nx * ny * nz
   if (magic !== 'STVN' || version !== 1 || buf.byteLength !== 24 + 16 * n || !Number.isSafeInteger(n) || n <= 0) {
-    throw new Error(`snapshot no válido: ${magic} v${version}, ${buf.byteLength} bytes para ${nx}x${ny}x${nz}`)
+    throw new Error(`invalid snapshot: ${magic} v${version}, ${buf.byteLength} bytes for ${nx}x${ny}x${nz}`)
   }
   const all = new Float32Array(buf, 24, 4 * n)
   return { nx, ny, nz, step, rho: all.subarray(0, n), ux: all.subarray(n, 2 * n), uy: all.subarray(2 * n, 3 * n), uz: all.subarray(3 * n, 4 * n) }

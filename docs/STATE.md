@@ -1,7 +1,7 @@
 # Estado
 
 **Hito actual:** M8 en progreso (pulido y despliegue final).
-**Actualizado:** 19 dic 2026
+**Actualizado:** 20 dic 2026
 
 ## Hecho
 
@@ -64,12 +64,17 @@
 - **UI/UX:** rediseño del panel con tokens OKLCH de contraste corregido, `color-scheme: dark`, foco de 2 px, cabecera con marca y estado de fase real, `CdChart` reescrito (hooks siempre arriba, medición con `ResizeObserver`, tooltip con coordenadas reales, sin `Sparkline` duplicada), HUD visible durante `running` y `done`, leyenda solo cuando hay datos, acordeones plegados por defecto (Modelo/Calidad/Viento/Vista abiertos), Resultado con desplazamiento automático al terminar, estado vacío con nota y velo de contraste, móvil con `dvh`, favicon inline, formularios accesibles (checkbox Simetría y toggle de material como `<label>`, radios de precisión en columna, `role=alert`/`role=progressbar`).
 - **Simetría de plano (corregida el 19 dic 2026):** con simetría se simula la mitad `y ∈ [0, W/2]` y se refleja. La malla **no se desplaza** (`shiftY(-W/2)` sacaba media pieza del dominio y la dejaba pegada a la pared); la mitad inferior del modelo ya cae en esa mitad y su plano de simetría es `y = W/2`. `mirrorSnapshot`/`mirrorMaterial` leen con el stride de la media rejilla y escriben con el de la completa (antes pisaban las losas con `z ≥ 1`). `area` es el área frontal de la mitad: la fuerza que devuelve el motor también es la mitad, así que `Cd = F_mitad / (½ρU² A_mitad)` es el del cuerpo completo; doblar el área daba la mitad de Cd. `isSymmetric` voxeliza en una rejilla gruesa centrada en `y = W/2` (con `ny` par) y compara mitades. F1 Kenney en modo rápido: Cd 1,035 en rejilla completa y 1,007 con simetría (2,7 %), Cl 0,725 frente a 0,715; ~31 s frente a ~11 s con SwiftShader.
 - **Robustez:** token de generación + `AbortController` para que cancelar durante la voxelización o cambiar de modelo no deje trabajos huérfanos ni pinte datos viejos; `apply` deriva la rejilla completa de `job` (no del plan actual); calidad, simetría y largo quedan deshabilitados mientras simula; errores de WebGL2 se muestran en el lienzo en vez de desmontar la app; validación de longitudes en `parseSnapshot`/`parseMeshBin` y `api.cancel`.
+- **Simetría, ángulo de viento e interfaz en inglés (20 dic 2026):**
+  - **Simetría seleccionable:** el `useEffect` revertía la casilla a `false` cuando `isSymmetric` fallaba (solo `f1-kenney-race` pasaba el umbral 0,005). Ahora el umbral es 0,01 (Kenney sedan y locomotora también pasan), la casilla se puede marcar siempre (con la pista «mirrors one half» si el modelo es asimétrico) y la elección manual se conserva al cambiar calidad o ángulo. Se deshabilita solo mientras simula o con un ángulo distinto de 0°/180°.
+  - **Ángulo del viento:** nuevo `web/src/rotate.ts` (`yaw`) que gira la malla sobre z en el túnel; el viento sigue en +x, sin tocar el solver. Deslizador en Wind de −180° a 180° (paso 5°), indicado en la leyenda. La simetría de plano solo se aplica con 0° o 180°.
+  - **Interfaz:** todo en inglés y sin textos innecesarios (fuera «Qué estás viendo», glosario, notas de campo, ayuda de materiales y notas de túnel; decimales con punto; categorías del catálogo traducidas en la UI; nombres de materiales, etiquetas de calidad/viento, errores del cliente/importación/voxelización/solver/visor y mensajes del servidor traducidos). La locomotora de Kenney pasa a «Steam Locomotive (Train Kit)» y «credits» en `catalog/index.json` y su JSON.
+  - **Verificado:** `tsc --noEmit` limpio; `vite build` correcto; `python backend/tests/test_api.py` TODO OK; en vivo la casilla persiste en bici/F1/sedán, el ángulo 30° deshabilita la simetría y la leyenda muestra `yaw +30°`, simulación con `yaw +30°` termina en `phase-done` (Cd 1,209, Cl 0,457), capturas 1440×900 y 390×844 sin errores de consola.
 - **Verificado:** `tsc --noEmit` limpio; F1 Kenney en modo rápido simulada hasta `phase-done` en headless con simetría activada (Cd 1,007, Cl 0,715, 52 intervalos, ~11 s con SwiftShader; sin simetría Cd 1,035, ~31 s); cancelar en `phase-voxelizing` vuelve a `idle` sin error y una nueva simulación termina bien; capturas 1440×900 y 390×844 sin errores de consola.
 
 ## Limitaciones conocidas
 
 - Los materiales se guardan solo en memoria: se recuperan al volver a elegir el modelo, pero no al recargar la página.
-- La simetría del modelo solo se activa si `isSymmetric` da verdadero (en la práctica, vehículos cerrados simétricos respecto a su plano longitudinal); en la rejilla media las paredes del túnel son de deslizamiento libre, igual que el plano de simetría.
+- La simetría del modelo usa el umbral 0,01 de `isSymmetric`; los modelos claramente asimétricos se pueden marcar igualmente, pero el resultado será el de la mitad reflejada. Solo vale con el modelo a 0° o 180° respecto al viento; en la rejilla media las paredes del túnel son de deslizamiento libre, igual que el plano de simetría.
 - Las piezas son componentes conexas de la malla: un modelo de una sola malla da una sola pieza (el monoplaza de Mint); el de Kenney da carrocería y cuatro ruedas.
 - La longitud de estela del humo es fija; no depende de la velocidad.
 - El Reynolds efectivo lo limita la rejilla (ver `docs/APRENDIZAJE.md`): los números sirven para comparar, no como valor absoluto.

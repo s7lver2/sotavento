@@ -106,9 +106,9 @@ export class LbmSolver {
   }
 
   static async create(grid: Grid): Promise<LbmSolver> {
-    if (!navigator.gpu) throw new Error('Este navegador no tiene WebGPU')
+    if (!navigator.gpu) throw new Error('This browser does not support WebGPU')
     const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' })
-    if (!adapter) throw new Error('No hay adaptador WebGPU disponible')
+    if (!adapter) throw new Error('No WebGPU adapter available')
     const device = await adapter.requestDevice({
       requiredLimits: {
         maxBufferSize: adapter.limits.maxBufferSize,

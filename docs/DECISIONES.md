@@ -109,3 +109,6 @@ Una fila por decisión: qué se decidió y por qué. Las nuevas se añaden arrib
 | Nombre: Sotavento | Elegido entre cuatro candidatos con dominio libre |
 | Tiempo a rachas | Hitos autocontenidos y `docs/STATE.md` |
 | Voz Claude-chan | Elección del usuario |
+| Rotación del viento girando la malla (guiñada) | El viento sigue en +x y el solver CUDA no se toca; `web/src/rotate.ts` gira el modelo sobre el centro de su caja x-y. La simetría de plano solo se permite con 0° o 180° |
+| Simetría activable en cualquier modelo | Antes `isSymmetric` bloqueaba 36 de 37 modelos (umbral 0,005) y un `useEffect` revertía la casilla; ahora el umbral es 0,01, la casilla siempre se puede marcar (avisa si el modelo es asimétrico) y la elección manual del usuario se respeta al cambiar calidad o ángulo |
+| Interfaz solo en inglés y sin textos largos | Petición del usuario: se eliminan las notas educativas, el glosario y las ayudas extensas, y se traducen etiquetas, errores, categorías y nombres de materiales |

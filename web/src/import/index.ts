@@ -21,7 +21,7 @@ export function voxelizeInWorker(
 ): Promise<Voxels> {
   return new Promise<Voxels>((resolve, reject) => {
     const aborted = () => {
-      const err = new Error('voxelización cancelada')
+      const err = new Error('voxelization cancelled')
       err.name = 'AbortError'
       return err
     }
@@ -46,7 +46,7 @@ export function voxelizeInWorker(
       else if (msg?.type === 'done') finish(() => resolve(msg.voxels as Voxels))
       else if (msg?.type === 'error') finish(() => reject(new Error(msg.message)))
     }
-    worker.onerror = (ev) => finish(() => reject(new Error(ev.message || 'Error en el worker de voxelización')))
+    worker.onerror = (ev) => finish(() => reject(new Error(ev.message || 'voxelization worker error')))
     worker.postMessage({ mesh, grid })
   })
 }

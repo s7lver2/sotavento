@@ -20,7 +20,7 @@ async function loadWasm(): Promise<Uint8Array> {
   }
   // Navegador: fetch público relativo al módulo.
   const res = await fetch(new URL('./draco/draco_decoder.wasm', import.meta.url))
-  if (!res.ok) throw new Error(`Draco: no se pudo cargar el decodificador wasm (${res.status} ${res.statusText})`)
+  if (!res.ok) throw new Error(`Draco: could not load the wasm decoder (${res.status} ${res.statusText})`)
   return new Uint8Array(await res.arrayBuffer())
 }
 
@@ -40,11 +40,11 @@ async function loadWrapper(): Promise<any> {
     const s = document.createElement('script')
     s.src = src
     s.onload = () => resolve()
-    s.onerror = () => reject(new Error('Draco: no se pudo cargar el wrapper del decodificador'))
+    s.onerror = () => reject(new Error('Draco: could not load the decoder wrapper'))
     document.head.appendChild(s)
   })
   const factory = (globalThis as any).DracoDecoderModule
-  if (typeof factory !== 'function') throw new Error('Draco: el wrapper no define DracoDecoderModule')
+  if (typeof factory !== 'function') throw new Error('Draco: the wrapper does not define DracoDecoderModule')
   return factory
 }
 
@@ -78,7 +78,7 @@ export async function decodeDracoMesh(bytes: Uint8Array): Promise<{
 
   const geomType = decoder.GetEncodedGeometryType(buffer)
   if (geomType !== Module.TRIANGULAR_MESH) {
-    throw new Error('Draco: la geometría codificada no es una malla triangular')
+    throw new Error('Draco: the encoded geometry is not a triangle mesh')
   }
 
   const mesh = new Module.Mesh()
@@ -90,7 +90,7 @@ export async function decodeDracoMesh(bytes: Uint8Array): Promise<{
   // Posición: GetAttribute devuelve el objeto PointAttribute (no el id numérico).
   const posId = decoder.GetAttributeId(mesh, Module.POSITION)
   if (posId < 0) {
-    throw new Error('Draco: la malla no tiene el atributo POSITION')
+    throw new Error('Draco: the mesh has no POSITION attribute')
   }
   const posAttr = decoder.GetAttribute(mesh, posId)
   const nv = posAttr.size()
@@ -105,7 +105,7 @@ export async function decodeDracoMesh(bytes: Uint8Array): Promise<{
   const ia = new Module.DracoInt32Array()
   for (let i = 0; i < numFaces; i++) {
     if (!decoder.GetFaceFromMesh(mesh, i, ia)) {
-      throw new Error('Draco: no se pudo leer la cara ' + i)
+      throw new Error('Draco: could not read face ' + i)
     }
     indices[i * 3] = ia.GetValue(0)
     indices[i * 3 + 1] = ia.GetValue(1)

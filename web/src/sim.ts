@@ -5,9 +5,9 @@ import type { Grid, Mesh } from './import/types'
  *  La precisión de Cd está validada con una esfera a Re 100; a más Reynolds el error crece.
  */
 export const QUALITY = {
-  rapido: { label: 'Rápido', cells: 3e6, precision: '±20 %' },
-  estandar: { label: 'Estándar', cells: 12e6, precision: '±15 %' },
-  fino: { label: 'Fino', cells: 30e6, precision: '±10 %' },
+  rapido: { label: 'Fast', cells: 3e6, precision: '±20 %' },
+  estandar: { label: 'Standard', cells: 12e6, precision: '±15 %' },
+  fino: { label: 'Fine', cells: 30e6, precision: '±10 %' },
   ultra: { label: 'Ultra', cells: 55e6, precision: '±8 %' },
 } as const
 export type Quality = keyof typeof QUALITY
@@ -23,9 +23,9 @@ export type Quality = keyof typeof QUALITY
  * C_s = 0,12 da un 18,8 % de error y C_s = 0,08 un 14,1 %.
  */
 export const WIND = {
-  lento: { label: 'Lento', tau: 0.56, cs: 0.08 },
+  lento: { label: 'Slow', tau: 0.56, cs: 0.08 },
   real: { label: 'Real', tau: 0.52, cs: 0.1 },
-  extremo: { label: 'Extremo', tau: 0.505, cs: 0.14 },
+  extremo: { label: 'Extreme', tau: 0.505, cs: 0.14 },
 } as const
 export type Wind = keyof typeof WIND
 

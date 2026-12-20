@@ -20,22 +20,22 @@ const AXIS_NAME = ['x', 'y', 'z']
 export function place(mesh: Mesh, p: Placement): Mesh {
   const { positions, indices } = mesh
   const n = positions.length / 3
-  if (n === 0 || indices.length === 0) throw new Error('place: la malla está vacía')
+  if (n === 0 || indices.length === 0) throw new Error('place: the mesh is empty')
   const { upAxis: up, noseAxis: nose } = p
-  if (up !== 0 && up !== 1 && up !== 2) throw new Error(`place: eje de arriba ${up} no válido`)
-  if (nose !== 0 && nose !== 1 && nose !== 2) throw new Error(`place: eje de nariz ${nose} no válido`)
+  if (up !== 0 && up !== 1 && up !== 2) throw new Error(`place: invalid up axis ${up}`)
+  if (nose !== 0 && nose !== 1 && nose !== 2) throw new Error(`place: invalid nose axis ${nose}`)
   if (up === nose) {
-    throw new Error(`place: el eje de arriba y el de la nariz no pueden ser el mismo (${AXIS_NAME[up]})`)
+    throw new Error(`place: the up axis and the nose axis cannot be the same (${AXIS_NAME[up]})`)
   }
   if (!(p.length > 0) || !Number.isFinite(p.length)) {
-    throw new Error(`place: la longitud debe ser positiva (${p.length})`)
+    throw new Error(`place: length must be positive (${p.length})`)
   }
   if (!(p.inletClearance >= 0) || !Number.isFinite(p.inletClearance)) {
-    throw new Error(`place: la distancia a la entrada debe ser positiva (${p.inletClearance})`)
+    throw new Error(`place: inlet clearance must be positive (${p.inletClearance})`)
   }
   const { length: tunnelLength, width: tunnelWidth, height: tunnelHeight } = p.tunnel
   if (!(tunnelLength > 0) || !(tunnelWidth > 0) || !(tunnelHeight > 0)) {
-    throw new Error('place: el túnel debe tener largo, ancho y alto positivos')
+    throw new Error('place: the tunnel must have positive length, width and height')
   }
 
   // Caja envolvente del fichero.
@@ -57,7 +57,7 @@ export function place(mesh: Mesh, p: Placement): Mesh {
     if (c > max2) max2 = c
   }
   const longest = Math.max(max0 - min0, max1 - min1, max2 - min2)
-  if (!(longest > 0)) throw new Error('place: la malla no tiene tamaño (todos los vértices coinciden)')
+  if (!(longest > 0)) throw new Error('place: the mesh has no size (all vertices coincide)')
   const scale = p.length / longest
 
   // Tercer eje y su signo: la transformación tiene que ser una rotación (determinante +1).

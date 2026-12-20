@@ -40,10 +40,10 @@ export class Field {
     const { grid, material } = ctx
     const n = nx * ny * nz
     if (rho.length !== n || ux.length !== n || uy.length !== n || uz.length !== n) {
-      throw new Error('visor: el snapshot no cuadra con sus dimensiones')
+      throw new Error('viewer: snapshot does not match its dimensions')
     }
     if (material.length !== grid.nx * grid.ny * grid.nz) {
-      throw new Error('visor: la máscara no cuadra con la rejilla')
+      throw new Error('viewer: mask does not match the grid')
     }
     this.nx = nx
     this.ny = ny

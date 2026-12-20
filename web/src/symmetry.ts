@@ -77,7 +77,7 @@ export function isSymmetric(mesh: Mesh, grid: Grid): boolean {
       }
     }
   }
-  return solid === 0 || mismatch / solid < 0.005
+  return solid === 0 || mismatch / solid < 0.01
 }
 
 /** Voxeliza una malla colocada (puede ser una copia trasladada) en una rejilla gruesa. */

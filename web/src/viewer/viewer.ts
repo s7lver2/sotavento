@@ -204,7 +204,7 @@ export class Viewer {
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' })
-    if (!gl) throw new Error('visor: este navegador no ofrece WebGL2')
+    if (!gl) throw new Error('viewer: this browser does not support WebGL2')
     this.gl = gl
     this.camera = new OrbitCamera(canvas)
     this.programs = {

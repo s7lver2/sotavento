@@ -5,7 +5,7 @@ function compile(gl: WebGL2RenderingContext, type: number, source: string): WebG
   gl.shaderSource(shader, source)
   gl.compileShader(shader)
   if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    throw new Error(`visor: ${gl.getShaderInfoLog(shader)}`)
+    throw new Error(`viewer: ${gl.getShaderInfoLog(shader)}`)
   }
   return shader
 }
@@ -26,7 +26,7 @@ export class Program {
     gl.attachShader(handle, fs)
     gl.linkProgram(handle)
     if (!gl.getProgramParameter(handle, gl.LINK_STATUS)) {
-      throw new Error(`visor: ${gl.getProgramInfoLog(handle)}`)
+      throw new Error(`viewer: ${gl.getProgramInfoLog(handle)}`)
     }
     gl.deleteShader(vs)
     gl.deleteShader(fs)

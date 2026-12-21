@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256" role="img" aria-labelledby="lmTitle">
+  <title id="lmTitle">Sotavento</title>
+  <desc id="lmDesc">Sotavento logo mark: an S-shaped streamline with a copper particle on a dark tile.</desc>
+  <defs>
+    <linearGradient id="tileGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#222a26"/><stop offset="1" stop-color="#0b0f0d"/>
+    </linearGradient>
+    <linearGradient id="sGrad" x1="22" y1="14" x2="42" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e98f6c"/>
+      <stop offset=".36" stop-color="#e2c3b4"/>
+      <stop offset=".68" stop-color="#f4f6f3"/>
+      <stop offset="1" stop-color="#eef1ee"/>
+    </linearGradient>
+    <linearGradient id="cuGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f0a17f"/><stop offset="1" stop-color="#bd5843"/>
+    </linearGradient>
+    <linearGradient id="cuGradH" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#cc624e"/><stop offset="1" stop-color="#ef9d7b"/>
+    </linearGradient></defs>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#tileGrad)" stroke="#eef1ee" stroke-opacity=".18" stroke-width="1.1"/>
+      <rect x="2.6" y="2.6" width="58.8" height="26" rx="12" fill="#ffffff" opacity=".035"/>
+      <path d="M44.6 20.6 C40.6 15.4 30.8 14.3 24.5 17.9 C18.6 21.3 18.7 27.5 25.2 30.2 C31.3 32.7 36.9 33.3 40.4 36.4 C46.6 40.1 45.3 47.5 37.9 50 C30.7 52.4 22.6 49.8 19.3 45.2" fill="none" stroke="url(#sGrad)" stroke-width="5.2" stroke-linecap="round"/>
+      <circle cx="44.6" cy="20.6" r="3" fill="url(#cuGrad)"/>
+</svg>

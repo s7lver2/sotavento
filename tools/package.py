@@ -53,7 +53,7 @@ SKIP_DOCS = {"PLAN.md", "STATE.md", "DECISIONES.md", "CATALOGO-COCHE.md"}
 SKIP_EXT = {".pyc", ".map", ".ilk", ".pdb", ".exe", ".dll", ".exp", ".lib"}
 
 TEXT_EXT = {
-    ".md", ".txt", ".json", ".ts", ".tsx", ".css", ".html", ".py", ".mjs",
+    ".md", ".txt", ".json", ".ts", ".tsx", ".css", ".html", ".svg", ".py", ".mjs",
     ".js", ".c", ".cu", ".cpp", ".h", ".cmake", ".ps1", ".yml", ".toml",
     ".lock",
 }

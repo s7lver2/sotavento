@@ -122,3 +122,17 @@ Una fila por decisión: qué se decidió y por qué. Las nuevas se añaden arrib
 | Marca «Technical demo for MiniMax M4» en cabecera, título, README y nombre del zip | El entregable debe presentarse como demo técnica para MiniMax M4 desde el primer vistazo, también en móvil (versión corta) |
 | Catálogo con autor `Mint` y sin notas de generación | Las fichas de modelos no deben dejar rastro de otras herramientas; la licencia CC0 y la fuente siguen en cada JSON |
 | Documentos internos fuera del paquete y sin marcas ajenas en el repo | El paquete solo incluye las notas técnicas útiles; la configuración local del editor deja de versionarse pero sigue en disco |
+| Capturas propias en `docs/assets/` y decoración del README con APIs externas | El usuario pidió usar servicios externos para banners animados, ticker y badges en lugar de construir una API de control del proyecto o mantener SVG propios; las capturas reales van versionadas junto al README |
+| README sin afirmar que la app simula por WebGPU | La ruta interactiva es la API local + `lbm_cuda.exe`; el solver WGSL de `web/src/solver/` solo se usa en `validate.html` / `tools/validate.py`. El paquete no incluye el ejecutable, así que Simulate devuelve 503 hasta compilarlo |
+| Snapshots escritos de forma atómica y leídos en memoria | Evita `Content-Length` falso y `PermissionError` al servir `live.bin` mientras el motor lo reemplaza; el backend reintenta y responde 503 si no puede |
+
+## 21 dic 2026 — identidad visual del README
+
+| Decisión | Por qué |
+|---|---|
+| Banner, pie y logos propios en SVG animado dentro de `docs/assets/` en lugar de capsule-render y readme-typing-svg | El usuario pidió mejor estética, logo propio y banner animado; el SVG propio da control total de la animación (flujo, brillo, cursor) y de la marca sin depender de servicios externos para la cabecera. shields.io y skillicons.dev siguen para badges e iconos |
+| Marca: baldosa oscura redondeada, «S» con degradado cobre→hueso y punto de partida cobre | Coincide con la paleta de la app (fondo casi negro verdoso, hueso y cobre); el punto representa la partícula que inicia la estela y la «S» la estela misma |
+| Tipografía convertida a trazados con fontTools (Bahnschrift y Cascadia Mono) | GitHub sirve los SVG como imagen y no carga fuentes externas; los trazados garantizan el mismo aspecto en cualquier navegador y tema |
+| Animación con CSS (`@media (prefers-reduced-motion: no-preference)`) y partículas SMIL | Se reproduce en `<img>` sin scripts; con movimiento reducido se queda en un fotograma fijo. El texto sigue siendo legible en el SVG (títulos y descripciones accesibles) |
+| `.svg` incluido en `TEXT_EXT` de `tools/package.py` | Los nuevos SVG se empaquetan y pasan la misma revisión de marcas ajenas y rutas personales que el resto de textos |
+| Favicon de `web/index.html` con la nueva marca y `web/dist` recompilado | Mantiene coherencia entre pestaña, README y cabecera de la app; el paquete lleva el bundle actualizado |

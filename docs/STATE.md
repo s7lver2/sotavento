@@ -1,7 +1,7 @@
 # Estado
 
 **Hito actual:** M8 en progreso (pulido y despliegue final).
-**Actualizado:** 20 dic 2026
+**Actualizado:** 21 dic 2026
 
 ## Hecho
 
@@ -78,6 +78,8 @@
 - La cabecera muestra «Technical demo for MiniMax M4» (versión corta en móvil), el título de la página la incluye y `README.md` presenta el paquete en inglés con arranque, funciones y validación; `requirements.txt` añade dependencias Python.
 - Catálogo y `docs/CATALOGO.md`: autor `Mint` sin otras marcas; interfaz y atribución limpias.
 - Documentos internos (`PLAN`, `STATE`, `DECISIONES`), `AGENTS.md`, `.gitignore` y los `SOURCE.md` del catálogo sin referencias a marcas ajenas; la configuración local del editor y del workflow deja de versionarse (sigue en local).
+- **Snapshots en vivo sin carreras:** `native/src/main.cpp` escribe cada snapshot en un `.tmp` y lo renombra sobre el destino (reintentos hasta ~5 s); `backend/server.py` lee `live.bin`/`final.bin` y `forces.csv` completos en memoria, reintenta `PermissionError` en snapshots y responde 503 si no puede, con `Cache-Control: no-store`. Validado en vivo con F1 Mint, Speedster a +20° y Bell X-1; `python backend/tests/test_api.py` en verde y sin errores de consola.
+- **README de presentación:** `README.md` en inglés con capturas reales (`docs/assets/screenshot-pressure.png`, `-smoke.png`, `-volume.png`, `-mobile.png`), badge de shields.io, iconos de skillicons.dev, diagrama de arquitectura Mermaid y arte de marca propio en `docs/assets/`: `banner.svg` (1200×320, animado), `footer.svg` (1200×102, animado), `logo.svg` y `logo-mark.svg`, con texto convertido a trazados (Bahnschrift y Cascadia Mono) para que no dependan de fuentes externas. Corrige la nota antigua de «preview WebGPU» (la app simula con la API local + `lbm_cuda.exe`; el solver WGSL es validación en navegador) y avisa de que el zip no trae el ejecutable del motor. `tools/package.py` añade `.svg` a `TEXT_EXT` para revisar también los SVG; el favicon de `web/index.html` usa la nueva marca y `web/dist` está recompilado.
 
 ## Limitaciones conocidas
 
@@ -87,7 +89,7 @@
 - La longitud de estela del humo es fija; no depende de la velocidad.
 - El Reynolds efectivo lo limita la rejilla (ver `docs/APRENDIZAJE.md`): los números sirven para comparar, no como valor absoluto.
 - Los snapshots y fuerzas se limpian: solo se conservan los 3 trabajos más recientes.
-- En modo web estático (sin backend local) no hay simulación CUDA; el solver WebGPU queda como preview.
+- En modo web estático (sin backend local) no hay simulación CUDA; el solver WGSL de `web/src/solver/` queda como validación en navegador.
 
 ## Siguiente paso
 

@@ -15,6 +15,7 @@
 #include <stdexcept>
 #include <string>
 #include <system_error>
+#include <thread>
 #include <vector>
 
 #include "case_io.h"
@@ -58,14 +59,32 @@ void writeStatus(const fs::path& dir, const char* state, const Progress& pr, con
 }
 
 // Cabecera: magic «STVN», versión u32 = 1, nx, ny, nz, step (u32) y luego rho, ux, uy, uz (float32).
+// Se escribe en un temporal y se renombra sobre el destino: la API nunca sirve un fichero a medias.
+// En Windows el renombrado puede fallar mientras otro proceso tiene abierto el destino; se reintenta.
 void writeSnapshot(const fs::path& path, const unsigned dims[3], unsigned step, const std::vector<float>& data) {
-  FILE* f = std::fopen(path.string().c_str(), "wb");
-  if (!f) throw std::runtime_error("no se puede escribir " + path.string());
+  const fs::path tmp = path.parent_path() / (path.filename().string() + ".tmp");
+  FILE* f = std::fopen(tmp.string().c_str(), "wb");
+  if (!f) throw std::runtime_error("no se puede escribir " + tmp.string());
   const uint32_t header[5] = {1, dims[0], dims[1], dims[2], step};
   bool ok = std::fwrite("STVN", 1, 4, f) == 4 && std::fwrite(header, sizeof(uint32_t), 5, f) == 5 &&
             std::fwrite(data.data(), sizeof(float), data.size(), f) == data.size();
   ok = std::fclose(f) == 0 && ok;
-  if (!ok) throw std::runtime_error("error al escribir " + path.string());
+  if (!ok) {
+    std::error_code ignored;
+    fs::remove(tmp, ignored);
+    throw std::runtime_error("error al escribir " + tmp.string());
+  }
+  for (int attempt = 0;; ++attempt) {
+    std::error_code ec;
+    fs::rename(tmp, path, ec);
+    if (!ec) return;
+    if (attempt >= 1000) {  // ~5 s: un lector puede tener abierto el snapshot anterior un instante
+      std::error_code ignored;
+      fs::remove(tmp, ignored);
+      throw std::runtime_error("no se puede reemplazar " + path.string() + ": " + ec.message());
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+  }
 }
 
 template <typename T>

@@ -112,7 +112,7 @@ Little-endian. Cabecera de 24 bytes: magic `STVN` (4 bytes), versión `u32` = 1,
 
 `live.bin` se sobrescribe en cada intervalo y `final.bin` se escribe al terminar; ambos usan el factor `live_downsample` del caso (1 = resolución completa). Las celdas sólidas conservan el estado inicial: el visor las enmascara con el material.
 
-**El fichero puede leerse a medias mientras el motor lo reescribe:** el lector debe comprobar que el tamaño es `24 + 16·nx·ny·nz` y reintentar si no cuadra.
+**Escritura atómica:** el motor escribe cada snapshot en `<nombre>.tmp`, comprueba que el cierre fue correcto y lo renombra sobre `live.bin` / `final.bin`; si Windows mantiene el destino abierto un instante, reintenta el renombrado hasta ~5 s. La API lee el fichero entero en memoria y reintenta el bloqueo (50 intentos cada 10 ms); si no puede, responde 503, nunca un `Content-Length` falso.
 
 ## 10. Validación
 

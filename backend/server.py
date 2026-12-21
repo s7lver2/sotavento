@@ -10,6 +10,7 @@ Va sobre Starlette a pelo (lo que hay debajo de FastAPI) porque el FastAPI insta
 `Router.__init__() got an unexpected keyword argument 'on_startup'`.
 """
 
+import asyncio
 import base64
 import gzip
 import json
@@ -28,7 +29,7 @@ from starlette.applications import Starlette
 from starlette.exceptions import HTTPException
 from starlette.middleware import Middleware
 from starlette.middleware.cors import CORSMiddleware
-from starlette.responses import FileResponse, JSONResponse
+from starlette.responses import JSONResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
@@ -300,7 +301,12 @@ async def get_forces(request):
     f = job_dir(request.path_params["job_id"]) / "out" / "forces.csv"
     if not f.is_file():
         raise HTTPException(404, "forces not available")
-    return FileResponse(f, media_type="text/csv")
+    # Se lee de una vez: servirlo en streaming mientras el motor lo amplía daría Content-Length corto.
+    try:
+        body = f.read_bytes()
+    except OSError:
+        raise HTTPException(503, "forces are being written")
+    return Response(body, media_type="text/csv", headers={"Cache-Control": "no-store"})
 
 
 async def list_snapshots(request):
@@ -313,9 +319,20 @@ async def get_snapshot(request):
     if name not in ("live", "final"):
         raise HTTPException(404, "snapshot not found")
     f = job_dir(request.path_params["job_id"]) / "out" / f"{name}.bin"
-    if not f.is_file():
-        raise HTTPException(404, "snapshot not available")
-    return FileResponse(f, media_type="application/octet-stream")
+    # El motor escribe el snapshot en un temporal y lo renombra: el fichero destino siempre está
+    # completo, pero el renombrado en Windows puede bloquearlo un instante. Se lee en memoria y se
+    # reintenta ese bloqueo; servirlo en streaming mientras cambia daría un Content-Length falso.
+    for _ in range(50):
+        try:
+            body = f.read_bytes()
+            break
+        except FileNotFoundError:
+            raise HTTPException(404, "snapshot not available")
+        except PermissionError:
+            await asyncio.sleep(0.01)
+    else:
+        raise HTTPException(503, "snapshot is being replaced")
+    return Response(body, media_type="application/octet-stream", headers={"Cache-Control": "no-store"})
 
 
 async def delete_job(request):

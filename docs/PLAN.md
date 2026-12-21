@@ -40,9 +40,9 @@
 | Stack | React + TypeScript (Vite) | WebGL2 para dibujar, WebGPU para calcular |
 | Resultados | Todos, y en tiempo real | M2 (en vivo), M6 (fuerzas por piezas), M7 (A/B, nota) |
 | Validación | Obligatoria | Casos de referencia antes de construir encima |
-| Tests | Sin tests unitarios | Convención ClaudeChan; la validación física los sustituye |
+| Tests | Sin tests unitarios | Convención del proyecto; la validación física los sustituye |
 | Tiempo | Irregular, a rachas | Hitos autocontenidos y `docs/STATE.md` para retomar |
-| Voz | Claude-chan (kawaii) | Envolvente kawaii; código, comandos y salidas exactos |
+| Voz | Tono kawaii | Envolvente kawaii; código, comandos y salidas exactos |
 | Nombre | Renombrar | `airflow` descartado |
 
 ---
@@ -135,17 +135,17 @@ Además:
 
 ## 7. Hitos
 
-Cada hito es autocontenido: un commit al terminar (convención ClaudeChan) y `docs/STATE.md` actualizado para poder retomarlo tras una pausa. Las sesiones son orientativas.
+Cada hito es autocontenido: un commit al terminar (convención del proyecto) y `docs/STATE.md` actualizado para poder retomarlo tras una pausa. Las sesiones son orientativas.
 
 **Orden revisado (17 dic 2026).** El producto en CUDA es el camino principal. Orden de trabajo: M0 → M1 → M5 (motor CUDA y API) → M2 (visor) → M3 (importación) → M4 (modos) → M6 → M7 → M8. El solver del navegador (M1) se queda como preview rápido y no recibe más funciones hasta que CUDA esté a la par.
 
 ### M0 — Bootstrap (1 sesión)
 
 - `git init` en `E:\airflow`.
-- Instalar ClaudeChan (`workflow/`, skills, `/study`, hook, MCP).
+- Instalar el workflow del proyecto (`workflow/`, skills, `/study`, hook, MCP).
 - Corregir el hook de `SessionStart`: en este equipo el primer `bash` del PATH es el de WSL y no entiende rutas `E:/...`; apuntarlo a git-bash.
-- Registrar el MCP `workflow` en `opencode.json` para que también esté disponible en OpenCode.
-- Añadir la regla de bootstrap de ClaudeChan al `AGENTS.md` global de OpenCode (ya existe en `C:\Users\NICKE\.claude\CLAUDE.md`).
+- Registrar el MCP `workflow` en la configuración local del editor.
+- Añadir la regla de bootstrap del workflow al `AGENTS.md` global.
 - Estructura del repo, Vite + React + TypeScript, `tools/build.py` y `tools/package.py`, puerto fijo.
 - Documentos de `docs/`.
 - **Prueba de toolchain CUDA:** compilar y ejecutar un kernel trivial con CMake + MSVC + nvcc.
@@ -278,8 +278,8 @@ Excluidos por licencia: modelos CC BY-NC-ND (sin derivados) y packs de pago.
 - `docs/STATE.md`: qué está hecho, qué sigue y decisiones recientes, para retomar tras una pausa.
 - `docs/APRENDIZAJE.md`: la física de cada hito explicada en llano.
 - `docs/DECISIONES.md`: las decisiones de la entrevista con su porqué.
-- Voz Claude-chan: envoltorio kawaii, contenido técnico exacto.
-- Convenciones ClaudeChan: YAGNI (`ponytail`), filtro anti-slop de diseño (`impeccable`), respuestas cortas (`token-lazy`).
+- Voz: tono kawaii, contenido técnico exacto.
+- Convenciones del proyecto: YAGNI (`ponytail`), filtro anti-slop de diseño (`impeccable`), respuestas cortas (`token-lazy`).
 
 ---
 
@@ -287,7 +287,7 @@ Excluidos por licencia: modelos CC BY-NC-ND (sin derivados) y packs de pago.
 
 - **PC:** Windows, RTX 4070 SUPER (12 GB), driver 621.40, CUDA 13.2 (`E:\cuda\bin\nvcc.exe`), MSVC 2022 BuildTools, Node 22.14, Python 3.12.4, git 2.51, CMake, git-bash, WSL (Ubuntu), Chrome 158, Firefox 162.
 - **WebGPU en esa GPU** (webgpureport.org): `maxBufferSize` 2 GB, `maxStorageBufferBindingSize` 2 GB, 16 storage buffers por shader, 65 535 workgroups por dimensión, texturas 3D de 2048, `float32-filterable`, `shader-f16`, `timestamp-query`. WebGPU disponible en Web Workers.
-- **ClaudeChan:** `mcp` 1.28.1 ya instalado en Python. El instalador clona en `workflow/`, copia skills y `/study`, registra el hook y el MCP en Claude Code.
+- **Workflow del proyecto:** `mcp` 1.28.1 ya instalado en Python. El instalador clona en `workflow/`, copia skills y `/study`, registra el hook y el MCP del editor.
 - **Alternativa nativa sin CUDA** (descartada por decisión del usuario): ejecutar el mismo kernel WGSL con Dawn desde Node (`webgpu` 0.6.2, `@kmamal/gpu` 0.2.1).
 
 ---
@@ -297,10 +297,10 @@ Excluidos por licencia: modelos CC BY-NC-ND (sin derivados) y packs de pago.
 Hecho el 16 dic 2026:
 
 - `git init -b main` en `E:\airflow`.
-- ClaudeChan instalado con git-bash: `curl -fsSL https://raw.githubusercontent.com/s7lver2/ClaudeChan/main/tools/install.sh | bash`.
-- Hook `SessionStart` corregido en `.claude/settings.json`: usa `C:/PROGRA~1/Git/bin/bash.exe`, porque el primer `bash` del PATH es el de WSL.
-- MCP `workflow` registrado en Claude Code (local) y en OpenCode (`opencode.json`, `protocol: legacy`).
-- Regla de bootstrap en `AGENTS.md`. La memoria global ya la tenía `C:\Users\NICKE\.claude\CLAUDE.md`, que leen tanto Claude Code como OpenCode.
+- Workflow del proyecto instalado con git-bash.
+- Hook `SessionStart` corregido en la configuración local del editor: usa `C:/PROGRA~1/Git/bin/bash.exe`, porque el primer `bash` del PATH es el de WSL.
+- MCP `workflow` registrado en la configuración local del editor.
+- Regla de bootstrap del workflow en `AGENTS.md` y memoria global del editor.
 
 ---
 

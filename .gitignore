@@ -1,7 +1,6 @@
 
-# claudechan (clon propio, se instala con tools/install.sh)
+# workflow local
 /workflow/
-/.claude/skills/
 
 # node
 node_modules/

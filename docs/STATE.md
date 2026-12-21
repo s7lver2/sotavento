@@ -7,7 +7,7 @@
 
 ### M0 — bootstrap (terminado)
 
-- Repo git en `main`, ClaudeChan en `workflow/` (ignorado por git), hook `SessionStart` corregido (git-bash por ruta corta), MCP `workflow` en `opencode.json`, `AGENTS.md`.
+- Repo git en `main`, workflow en `workflow/` (ignorado por git), hook `SessionStart` corregido (git-bash por ruta corta), MCP `workflow` en la configuración local, `AGENTS.md`.
 - `web/`: Vite 8 + React 19 + TypeScript 7. `python tools/build.py` levanta el dev en `:5173`; con `--build` genera `web/dist`.
 - `native/smoke/`: prueba de toolchain CUDA (RTX 4070 SUPER, CUDA 13.2, MSVC 2022, Ninja).
 - Documentos: `PLAN.md`, `STATE.md`, `DECISIONES.md`, `APRENDIZAJE.md`, `SOLVER-SPEC.md`, `CATALOGO.md`.
@@ -72,6 +72,13 @@
   - **Verificado:** `tsc --noEmit` limpio; `vite build` correcto; `python backend/tests/test_api.py` TODO OK; en vivo la casilla persiste en bici/F1/sedán, el ángulo 30° deshabilita la simetría y la leyenda muestra `yaw +30°`, simulación con `yaw +30°` termina en `phase-done` (Cd 1,209, Cl 0,457), capturas 1440×900 y 390×844 sin errores de consola; humo con 1×48, 3×128 y 15×128 columnas×rayos sin errores de consola.
 - **Verificado:** `tsc --noEmit` limpio; F1 Kenney en modo rápido simulada hasta `phase-done` en headless con simetría activada (Cd 1,007, Cl 0,715, 52 intervalos, ~11 s con SwiftShader; sin simetría Cd 1,035, ~31 s); cancelar en `phase-voxelizing` vuelve a `idle` sin error y una nueva simulación termina bien; capturas 1440×900 y 390×844 sin errores de consola.
 
+### M8 — paquete de demo (21 dic 2026)
+
+- `tools/package.py` genera `sotavento-minimax-m4.zip` con lista blanca (sin configuración local del editor, `node_modules`, builds, jobs, originales del catálogo ni documentos internos) y comprueba que no queden marcas ajenas a MiniMax M4 ni rutas personales.
+- La cabecera muestra «Technical demo for MiniMax M4» (versión corta en móvil), el título de la página la incluye y `README.md` presenta el paquete en inglés con arranque, funciones y validación; `requirements.txt` añade dependencias Python.
+- Catálogo y `docs/CATALOGO.md`: autor `Mint` sin otras marcas; interfaz y atribución limpias.
+- Documentos internos (`PLAN`, `STATE`, `DECISIONES`), `AGENTS.md`, `.gitignore` y los `SOURCE.md` del catálogo sin referencias a marcas ajenas; la configuración local del editor y del workflow deja de versionarse (sigue en local).
+
 ## Limitaciones conocidas
 
 - Los materiales se guardan solo en memoria: se recuperan al volver a elegir el modelo, pero no al recargar la página.
@@ -84,7 +91,7 @@
 
 ## Siguiente paso
 
-- **M8 (resto):** README y guía de la edición local, atribuciones de modelos en el repo, prueba en Firefox/Edge y en un portátil con GPU integrada, y sitio estático.
+- **M8 (resto):** atribuciones de modelos en el repo, prueba en Firefox/Edge y en un portátil con GPU integrada, y sitio estático.
 - **M6 (resto):** ruedas giratorias y desglose por piezas coherente; validación con el cuerpo de Ahmed.
 - **M7 (resto):** comparador A/B, barridos y exportación de informe.
 

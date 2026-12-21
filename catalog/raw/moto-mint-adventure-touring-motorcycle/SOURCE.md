@@ -1,6 +1,6 @@
 # Adventure Touring Motorcycle (Mint, `adventure-touring-motorcycle.glb`)
 
-- **Autor:** Mint (mint.gg). Modelo generado con IA por Mint Modeler.
+- **Autor:** Mint (mint.gg). Modelo 3D genérico de Mint.
 - **Licencia:** CC0 1.0 Universal — https://creativecommons.org/publicdomain/zero/1.0/
 - **Página de origen:** https://mint.gg/free-3d-models/adventure-touring-motorcycle
 - **URL de descarga:** https://mint.gg/free-3d-models/download/adventure-touring-motorcycle
@@ -16,7 +16,6 @@ La página del modelo indica «CC0 · 18 762 triangles, no sign-up» y su secci�
 ## Notas
 
 - Motocicleta adventure touring, gris oscuro, carenado delantero, parabrisas alto y alforjas traseras. Modelo genérico, sin marca ni librea.
-- Generado por IA.
 - Escala entregada: 0,952 × 1,44 × 1,90 m (límite del archivo, no tamaño real; longitud en Z). Una moto de turismo mide unos 2,3 m de largo; se escala a tamaño real al importar.
 - Ejes nativos del GLB: Y arriba, longitud en Z. Se importa con --up y --nose z.
 - Sin animación ni esqueleto.

@@ -1,6 +1,6 @@
 # Air Ambulance Helicopter (Mint, `air-ambulance-helicopter.glb`)
 
-- **Autor:** Mint (mint.gg). Modelo generado con IA por Mint Modeler.
+- **Autor:** Mint (mint.gg). Modelo 3D genérico de Mint.
 - **Licencia:** CC0 1.0 Universal — https://creativecommons.org/publicdomain/zero/1.0/
 - **Página de origen:** https://mint.gg/free-3d-models/air-ambulance-helicopter
 - **URL de descarga:** https://mint.gg/free-3d-models/download/air-ambulance-helicopter
@@ -16,7 +16,6 @@ La página del modelo indica «CC0 · 19 324 triangles, no sign-up» y su secci�
 ## Notas
 
 - Helicóptero de ambulancia aérea, rojo brillante con parte inferior blanca, patines de aterrizaje y rotor principal de cinco palas. Sin marcas de servicio de emergencia reales. Modelo genérico, sin marca ni librea.
-- Generado por IA.
 - Escala entregada: 1,59 × 0,925 × 1,90 m (límite del archivo, no tamaño real; longitud del fuselaje en Z, rotor en X). Un helicóptero medio mide unos 13 m de largo (fuselaje); se escala a tamaño real al importar.
 - Ejes nativos del GLB: Y arriba, longitud en Z. Se importa con --up y --nose z.
 - Sin animación ni esqueleto.

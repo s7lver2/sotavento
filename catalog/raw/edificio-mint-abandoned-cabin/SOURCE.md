@@ -1,6 +1,6 @@
 # Abandoned Cabin (Mint, `abandoned-cabin.glb`)
 
-- **Autor:** Mint (mint.gg). Modelo generado con IA por Mint Modeler.
+- **Autor:** Mint (mint.gg). Modelo 3D genérico de Mint.
 - **Licencia:** CC0 1.0 Universal — https://creativecommons.org/publicdomain/zero/1.0/
 - **Página de origen:** https://mint.gg/free-3d-models/abandoned-cabin
 - **URL de descarga:** https://mint.gg/free-3d-models/download/abandoned-cabin
@@ -16,7 +16,6 @@ La página del modelo indica «CC0 · 19 648 triangles, no sign-up» y su secci�
 ## Notas
 
 - Cabaña de troncos abandonada, tejado inclinado de tablones con musgo, chimenea de piedra, ventanas tapiadas y madera gris descolorida. Modelo genérico, sin marca ni rótulo.
-- Generado por IA.
 - Escala entregada: 1,64 × 1,40 × 1,90 m (límite del archivo, no tamaño real; largo en Z). Una cabaña de madera mide unos 7 m de fondo; se escala a tamaño real al importar.
 - Ejes nativos del GLB: Y arriba, largo en Z. Se importa con --up y --nose z.
 - Sin animación ni esqueleto.

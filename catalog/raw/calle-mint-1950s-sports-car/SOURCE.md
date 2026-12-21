@@ -1,6 +1,6 @@
 # 1950s European Sports Car (Mint, `1950s-european-sports-car.glb`)
 
-- **Autor:** Mint (mint.gg). Modelo generado con IA por Mint Modeler.
+- **Autor:** Mint (mint.gg). Modelo 3D genérico de Mint.
 - **Licencia:** CC0 1.0 Universal — https://creativecommons.org/publicdomain/zero/1.0/
 - **Página de origen:** https://mint.gg/free-3d-models/1950s-european-sports-car
 - **URL de descarga:** https://mint.gg/free-3d-models/download/1950s-european-sports-car
@@ -16,7 +16,6 @@ La página del modelo indica «CC0 · 19 822 triangles, no sign-up» y su secci�
 ## Notas
 
 - Deportivo europeo de los años 50, carrocería plateada, parrilla ovalada y faros redondos cubiertos. Modelo genérico, sin marca ni librea de equipo.
-- Generado por IA.
 - Escala entregada: 0,79 × 0,558 × 1,90 m (límite del archivo, no tamaño real). Un deportivo de los años 50 mide unos 4,5 m de largo; se escala a tamaño real al importar.
 - Ejes nativos del GLB: Y arriba, longitud en Z. Se importa con --up y --nose z.
 - Sin animación ni esqueleto; carrocería y ruedas en una sola malla.

@@ -87,7 +87,7 @@ Una fila por decisión: qué se decidió y por qué. Las nuevas se añaden arrib
 
 | Decisión | Por qué |
 |---|---|
-| `.claude/skills/` fuera de git | Las regenera el instalador de ClaudeChan; son 4,8 MB de contenido de terceros |
+| Skills del workflow fuera de git | Las regenera el instalador del workflow; son 4,8 MB de contenido de terceros |
 | Puerto de dev 5173 y backend local 8787 | Puertos fijos, según convención |
 | Implementación con mis propios subagentes, sin Hermes | El usuario lo pidió expresamente el 16 dic 2026 |
 | Patrón AA (dos buffers) en vez de streaming in-place | Libre de carreras por construcción. El límite de WebGPU es de 2 GB por buffer, así que no reduce la resolución máxima alcanzable |
@@ -104,12 +104,21 @@ Una fila por decisión: qué se decidió y por qué. Las nuevas se añaden arrib
 | React + WebGL2 propio, sin Three.js | Elección del usuario; menos peso y control total del render |
 | WebGPU para calcular, WebGL2 para dibujar | El visor funciona en cualquier equipo; los datos viajan como snapshots |
 | Lattice Boltzmann D3Q19 in-place | Método explícito y local, ideal para GPU; geometría voxelizada |
-| Validación física obligatoria, sin tests unitarios | Un simulador sin validar da números falsos; convención ClaudeChan de no gastar en tests |
+| Validación física obligatoria, sin tests unitarios | Un simulador sin validar da números falsos; convención del proyecto de no gastar en tests |
 | Catálogo solo con CC0, CC-BY o dominio público | Evitar problemas legales; sin logotipos ni libreas |
 | Nombre: Sotavento | Elegido entre cuatro candidatos con dominio libre |
 | Tiempo a rachas | Hitos autocontenidos y `docs/STATE.md` |
-| Voz Claude-chan | Elección del usuario |
+| Voz: tono kawaii | Elección del usuario |
 | Rotación del viento girando la malla (guiñada) | El viento sigue en +x y el solver CUDA no se toca; `web/src/rotate.ts` gira el modelo sobre el centro de su caja x-y. La simetría de plano solo se permite con 0° o 180° |
 | Simetría activable en cualquier modelo | Antes `isSymmetric` bloqueaba 36 de 37 modelos (umbral 0,005) y un `useEffect` revertía la casilla; ahora el umbral es 0,01, la casilla siempre se puede marcar (avisa si el modelo es asimétrico) y la elección manual del usuario se respeta al cambiar calidad o ángulo |
 | Interfaz solo en inglés y sin textos largos | Petición del usuario: se eliminan las notas educativas, el glosario y las ayudas extensas, y se traducen etiquetas, errores, categorías y nombres de materiales |
 | Peine de humo con columnas y rayos ajustables | El usuario quiere más rayos por columna: se añaden deslizadores para columnas (1–15) y líneas por columna (1–128), con 48 000 partículas y hasta 1920 toberas; la separación se estrecha con más de 7 columnas para no salirse del túnel |
+
+## 21 dic 2026 — paquete de demo para MiniMax M4
+
+| Decisión | Por qué |
+|---|---|
+| `tools/package.py` con lista blanca y verificación de marcas | El paquete no debe arrastrar configuración local, builds, jobs, originales del catálogo ni textos internos; si aparece una marca ajena o una ruta personal, el empaquetado se cancela |
+| Marca «Technical demo for MiniMax M4» en cabecera, título, README y nombre del zip | El entregable debe presentarse como demo técnica para MiniMax M4 desde el primer vistazo, también en móvil (versión corta) |
+| Catálogo con autor `Mint` y sin notas de generación | Las fichas de modelos no deben dejar rastro de otras herramientas; la licencia CC0 y la fuente siguen en cada JSON |
+| Documentos internos fuera del paquete y sin marcas ajenas en el repo | El paquete solo incluye las notas técnicas útiles; la configuración local del editor deja de versionarse pero sigue en disco |

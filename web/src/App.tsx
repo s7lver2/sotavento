@@ -646,6 +646,10 @@ export default function App() {
       <header>
         <div className="brand-block">
           <span className="brand">Sotavento</span>
+          <span className="demo-tag">
+            <span className="demo-long">Technical demo for MiniMax M4</span>
+            <span className="demo-short">MiniMax M4 demo</span>
+          </span>
         </div>
         <span className="meta">
           <i
@@ -716,7 +720,7 @@ export default function App() {
           {entry && source?.catalog && (
             <div className="attribution">
               <p className="note">
-                {entry.author.replace('(IA)', '(AI)')} · {entry.license}
+                {entry.author} · {entry.license}
               </p>
               <a
                 href={entry.source}

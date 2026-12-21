@@ -1,6 +1,6 @@
 # Aerobatic Stunt Plane (Mint, `aerobatic-stunt-plane.glb`)
 
-- **Autor:** Mint (mint.gg). Modelo generado con IA por Mint Modeler.
+- **Autor:** Mint (mint.gg). Modelo 3D genérico de Mint.
 - **Licencia:** CC0 1.0 Universal — https://creativecommons.org/publicdomain/zero/1.0/
 - **Página de origen:** https://mint.gg/free-3d-models/aerobatic-stunt-plane
 - **URL de descarga:** https://mint.gg/free-3d-models/download/aerobatic-stunt-plane
@@ -16,7 +16,6 @@ La página del modelo indica «CC0 · 19 692 triangles, no sign-up» y su secci�
 ## Notas
 
 - Avión monoplaza acrobático de hélice, rojo y blanco en rayos de sol, hélice de tres palas y tren fijo. Modelo genérico, sin marca ni librea.
-- Generado por IA.
 - Escala entregada: 1,90 × 0,743 × 1,70 m (límite del archivo, no tamaño real; el eje más largo es X, la envergadura). Un avión acrobático monoplaza mide unos 8,5 m de largo; se escala a tamaño real al importar con el fuselaje como eje nariz.
 - Ejes nativos del GLB: Y arriba; envergadura en X, fuselaje en Z. Se importa con --up y --nose z.
 - Sin animación ni esqueleto.

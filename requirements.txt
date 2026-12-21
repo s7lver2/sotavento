@@ -1,0 +1,6 @@
+# Starlette and uvicorn for the local API (backend/server.py)
+starlette>=1.0
+uvicorn>=0.30
+
+# numpy for the validation and case-generation scripts (tools/)
+numpy>=1.26

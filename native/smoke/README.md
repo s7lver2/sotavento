@@ -5,12 +5,15 @@ un kernel que suma dos vectores de 1024 floats en GPU y verifica el resultado en
 
 ## Uso
 
+Desde `native/smoke/`, con el entorno de MSVC (y CUDA) cargado:
+
 ```powershell
-powershell -ExecutionPolicy Bypass -File E:\airflow\native\smoke\build.ps1
+cmake -S . -B build -G Ninja
+cmake --build build
+build\smoke.exe
 ```
 
-El script carga el entorno de MSVC (`vcvars64.bat`), configura con CMake + Ninja,
-compila y ejecuta `build\smoke.exe`. Debe terminar con codigo 0 e imprimir el nombre
-de la GPU y `OK`.
+Configura con CMake + Ninja, compila y ejecuta `build\smoke.exe`. Debe terminar
+con codigo 0 e imprimir el nombre de la GPU y `OK`.
 
 La carpeta `build/` es temporal y esta ignorada por git.
